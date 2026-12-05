@@ -1,4 +1,4 @@
-const CACHE = 'omnilife-shell-v3';
+const CACHE = 'omnilife-shell-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
