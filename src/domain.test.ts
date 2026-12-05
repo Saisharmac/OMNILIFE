@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   accountBalanceMinor, budgetUsageMinor, eventOccursInMonth, eventOccursOnDate, isPendingToday, journalHours,
-  journalDurationMinutes, minutesBetween, nutritionTotals, recurrenceDates, shiftCalendarDate, summarizeFinance,
+  journalDurationMinutes, minutesBetween, nutritionTotals, scaleFoodMacros, recurrenceDates, shiftCalendarDate, summarizeFinance,
   rebaseDateTime, taskOccursInMonth, taskOccursOnDate, taskProgress, timeRangeCoversHour, toMinor, validateBackupPayload,
 } from './domain'
 
@@ -130,6 +130,11 @@ describe('nutrition, recurrence and backup', () => {
     expect(totals.calories).toBe(300)
     expect(totals.protein).toBe(20)
     expect(totals.waterGlasses).toBe(6)
+  })
+
+  it('scales a saved food nutrition profile by servings', () => {
+    expect(scaleFoodMacros({ calories: 240, protein: 20, carbs: 30, fat: 8, fiber: 3, sugar: 4 }, 1.5))
+      .toEqual({ calories: 360, protein: 30, carbs: 45, fat: 12, fiber: 4.5, sugar: 6 })
   })
 
   it('clamps monthly recurrence dates rather than skipping months', () => {
