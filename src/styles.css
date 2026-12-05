@@ -65,3 +65,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  .modal{width:100%;max-height:92dvh;border-radius:22px 22px 12px 12px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+
+/* OMNILIFE 3.0 release refinements */
+.connection-pill{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--line,#263244);border-radius:999px;color:#a9bdcf;font-size:11px;font-weight:700;white-space:nowrap}
+.connection-pill>span{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 10px #22c55e66}
+.connection-pill.offline>span{background:#f59e0b;box-shadow:0 0 10px #f59e0b66}
+.active-session{display:flex;align-items:center;justify-content:space-between;gap:14px;border-color:#2c7890;background:linear-gradient(110deg,#102d3a,#111b2b)}
+.active-session>div{display:grid;gap:5px}.active-session b{font-size:15px}.active-session small{color:#9bb2c4;font-size:12px}
+.toolbar-actions{display:flex;gap:9px;align-items:center}
+.setting-toggle,.backup-history-row,.loan-forecast-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0;border-bottom:1px solid #202c3c}
+.setting-toggle:last-child,.backup-history-row:last-child,.loan-forecast-row:last-child{border-bottom:0}
+.setting-toggle>div,.backup-history-row>div:first-child,.loan-forecast-row>div{display:grid;gap:4px;min-width:0}
+.setting-toggle small,.backup-history-row small,.loan-forecast-row small{color:#91a4ba;font-size:11px;line-height:1.45}
+.setting-toggle input{width:20px;height:20px;accent-color:#38bdf8;flex:0 0 auto}
+.backup-history-row b,.loan-forecast-row b{font-size:13px;overflow-wrap:anywhere}
+.backup-history-actions{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.loan-forecast-row>div:last-child{text-align:right;display:grid;gap:4px}
+.budget-warning{color:#fbbf24!important;font-size:11px}
+.density-compact .panel{padding:15px}
+.density-compact .metric{padding:12px}
+.density-compact .record-card{padding:12px}
+.motion-reduced *,.motion-reduced *::before,.motion-reduced *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid #54e5ff;outline-offset:3px}
+button,.secondary-btn,.primary-btn,.icon-btn{touch-action:manipulation}
+@media(max-width:760px){
+  .connection-pill{font-size:10px;padding:6px 8px}
+  .active-session{align-items:flex-start}
+  .active-session .secondary-btn{white-space:nowrap}
+  .toolbar-actions{width:100%;flex-wrap:wrap}
+  .toolbar-actions>*{flex:1}
+  .backup-history-row{align-items:flex-start}
+  .backup-history-actions{gap:5px}
+}

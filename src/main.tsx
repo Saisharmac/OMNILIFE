@@ -36,17 +36,12 @@ ReactDOM.createRoot(rootElement).render(
   <React.StrictMode><AppBoundary><App /></AppBoundary></React.StrictMode>
 )
 
-// This app is local-first and online-hosted. Avoid stale shell interception after
-// deployment; unregister older workers and remove only OMNILIFE shell caches.
+// Keep one versioned, app-scoped worker. Network-first documents avoid stale HTML;
+// cached hashed assets keep the installed app usable offline after its first load.
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.getRegistrations()
-      .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
-      .catch(error => console.warn('Could not unregister old app worker:', error))
-    if ('caches' in window) {
-      caches.keys()
-        .then(keys => Promise.all(keys.filter(key => key.startsWith('omnilife-shell-')).map(key => caches.delete(key))))
-        .catch(error => console.warn('Could not clear old app shell cache:', error))
-    }
+    navigator.serviceWorker
+      .register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL })
+      .catch(error => console.warn('OMNILIFE offline shell could not be registered:', error))
   })
 }

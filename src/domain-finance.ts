@@ -92,3 +92,55 @@ export function taskProgress(tasks: PlainRecord[]): { completed: number; total: 
 export function isPendingToday(task: PlainRecord, date: string): boolean {
   return task.date === date && !['Completed', 'Cancelled', 'Deferred'].includes(task.status || 'Not started')
 }
+
+
+export interface LoanForecast {
+  status: 'paid-off' | 'missing-payment' | 'payment-too-low' | 'on-track' | 'limit-reached'
+  monthsRemaining: number | null
+  firstMonthInterestMinor: number
+  firstMonthPrincipalMinor: number
+  totalRemainingPaymentsMinor: number | null
+}
+
+/**
+ * Estimates a reducing-balance loan payoff using an annual interest rate and a
+ * fixed monthly EMI. Amounts returned are integer paise. This is a planning
+ * estimate, not a lender statement; fees, rate resets and payment-date rules vary.
+ */
+export function loanForecast(outstanding: unknown, annualRate: unknown, monthlyPayment: unknown): LoanForecast {
+  let balance = Math.max(0, Math.round(numeric(outstanding) * 100))
+  const payment = Math.max(0, Math.round(numeric(monthlyPayment) * 100))
+  const monthlyRate = Math.max(0, numeric(annualRate)) / 1200
+  if (balance === 0) {
+    return { status: 'paid-off', monthsRemaining: 0, firstMonthInterestMinor: 0, firstMonthPrincipalMinor: 0, totalRemainingPaymentsMinor: 0 }
+  }
+  if (payment <= 0) {
+    return { status: 'missing-payment', monthsRemaining: null, firstMonthInterestMinor: Math.round(balance * monthlyRate), firstMonthPrincipalMinor: 0, totalRemainingPaymentsMinor: null }
+  }
+
+  const firstMonthInterestMinor = Math.round(balance * monthlyRate)
+  const firstMonthPrincipalMinor = Math.max(0, payment - firstMonthInterestMinor)
+  if (payment <= firstMonthInterestMinor) {
+    return { status: 'payment-too-low', monthsRemaining: null, firstMonthInterestMinor, firstMonthPrincipalMinor: 0, totalRemainingPaymentsMinor: null }
+  }
+
+  let monthsRemaining = 0
+  let totalRemainingPaymentsMinor = 0
+  while (balance > 0 && monthsRemaining < 1200) {
+    const interest = Math.round(balance * monthlyRate)
+    const actualPayment = Math.min(payment, balance + interest)
+    const principalPaid = actualPayment - interest
+    if (principalPaid <= 0) {
+      return { status: 'payment-too-low', monthsRemaining: null, firstMonthInterestMinor, firstMonthPrincipalMinor, totalRemainingPaymentsMinor: null }
+    }
+    balance = Math.max(0, balance - principalPaid)
+    totalRemainingPaymentsMinor += actualPayment
+    monthsRemaining += 1
+  }
+
+  if (balance > 0) {
+    return { status: 'limit-reached', monthsRemaining: null, firstMonthInterestMinor, firstMonthPrincipalMinor, totalRemainingPaymentsMinor: null }
+  }
+
+  return { status: 'on-track', monthsRemaining, firstMonthInterestMinor, firstMonthPrincipalMinor, totalRemainingPaymentsMinor }
+}

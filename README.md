@@ -17,8 +17,17 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - **Nutrition:** custom food library, manual food diary, calories/macros/fiber/sugar, water entries in glasses/ml/litres, daily targets and progress. Saved foods can be logged from their record card. Nutrition data is not fetched or invented.
 - **Hourly Journal:** separate planned and actual intervals, ratings, categories, daily reflections, interval overlap handling and planned-versus-actual duration summaries.
 - **Insights:** current-month category spending, six-month income/expense trends, savings rate, task completion, journal counts and nutrition trends. Values use only records entered locally.
-- **Settings:** nutrition targets, validated JSON backup export/import, merge or replace, transaction CSV export and local privacy information.
-- **PWA:** app manifest, icons, service worker, cache versioning, offline app shell and GitHub Actions deployment.
+- **Settings:** nutrition targets, validated JSON backup export/import, merge or replace, eight-snapshot local history with restore/delete, Sunday catch-up snapshots, transaction CSV export, compact layout and reduced-motion controls.
+- **PWA:** installable Android-first app, scoped service worker, network-first page updates, cache-first hashed assets and offline app shell after the first successful online load.
+
+## OMNILIFE 3.0 additions
+
+- Offline shell uses network-first navigation so new deployments are picked up when online, and cache-first same-origin assets for offline launches.
+- Scheduled weekly snapshots are stored inside this browser while OMNILIFE is open and catch up on the next app launch if the scheduled time was missed. Browsers do not guarantee exact background execution while the app is closed.
+- A local snapshot is not portable. Use **Backup now** or **Export JSON** to save a separate file in Downloads, then copy it to a private location.
+- Deleting all local data clears both records and internal snapshots. Restoring a snapshot replaces records but retains the snapshot history.
+- Loan payoff forecasts are estimates based on manually entered outstanding principal, annual interest and monthly EMI. They are not lender payoff quotes.
+- Focus sessions are saved as Hourly Journal entries and continue to be timed across app reloads until stopped.
 
 ## Run locally
 
@@ -58,4 +67,4 @@ For this repository, the published URL is:
 
 The repository includes automated regression tests for money rounding, account transfers, legacy account references, budget usage, net worth, savings rate, task progress, multi-day events, scheduled/due tasks, month navigation, overnight time ranges, journal overlap/duration, nutrition water conversion, recurrence and backup validation. IndexedDB tests verify read/write, schema versioning and merge/replace behavior. A UI contract test checks that rendered buttons and editable form controls have handlers.
 
-Automated build/test results verify code compilation and tested calculation contracts; they do **not** replace a full real-device Android usability pass or guarantee every sequence of interactions has been manually exercised. Further development can include loan amortization/payment histories, investment trade histories, full meal templates, deeper weekly/monthly reviews, more complete task-to-journal linkage and automated browser/device end-to-end tests. Investment valuations remain manual; there are no live prices.
+Automated build/test results verify code compilation and tested calculation contracts; they do **not** replace a full real-device Android usability pass or guarantee every sequence of interactions has been manually exercised. The current suite verifies domain calculations, backup scheduling and validation, IndexedDB operations, interactive-control wiring and the TypeScript production build. A real Android Chrome/PWA offline launch and touch-flow pass should still be performed on the target phone after installation; CI cannot prove device-specific behavior. Investment valuations remain manual; there are no live prices.
