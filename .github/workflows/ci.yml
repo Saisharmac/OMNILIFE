@@ -22,6 +22,8 @@ jobs:
           node-version: 20
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+      - name: TypeScript verification
+        run: npm run typecheck
       - name: Run domain regression tests
         run: npm test
       - name: Build production application
