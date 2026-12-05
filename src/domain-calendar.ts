@@ -4,18 +4,19 @@ import { monthOf, type PlainRecord } from './domain-finance'
 export function taskOccursOnDate(task: PlainRecord, date: string): boolean {
   const startDate = String(task.start || '').slice(0, 10)
   const endDate = String(task.end || '').slice(0, 10) || startDate
-  if (startDate) return date >= startDate && date <= endDate
+  if (startDate && date >= startDate && date <= endDate) return true
   return task.date === date
 }
 
 export function taskOccursInMonth(task: PlainRecord, month: string): boolean {
   const startDate = String(task.start || '').slice(0, 10)
   const endDate = String(task.end || '').slice(0, 10) || startDate
-  if (!startDate) return monthOf(task.date) === month
   const parts = month.split('-').map(Number)
   const first = parts[0] + '-' + String(parts[1]).padStart(2, '0') + '-01'
   const last = parts[0] + '-' + String(parts[1]).padStart(2, '0') + '-' + String(new Date(parts[0], parts[1], 0).getDate()).padStart(2, '0')
-  return endDate >= first && startDate <= last
+  const dueInMonth = String(task.date || '').slice(0, 7) === month
+  const scheduledInMonth = !!startDate && endDate >= first && startDate <= last
+  return dueInMonth || scheduledInMonth
 }
 
 export function eventOccursInMonth(event: PlainRecord, month: string): boolean {
@@ -83,7 +84,11 @@ export function timeRangeCoversHour(start?: string, end?: string, hour = 0): boo
   if (!Number.isFinite(to)) return false
   if (to < from) to += 1440
   if (to === from) return Math.floor(from / 60) === hour
-  return from < hour * 60 + 60 && to > hour * 60
+  const cellStart = hour * 60
+  const cellEnd = cellStart + 60
+  const overlapsSameDay = from < cellEnd && to > cellStart
+  const overlapsFollowingDay = to > 1440 && from < cellEnd + 1440 && to > cellStart + 1440
+  return overlapsSameDay || overlapsFollowingDay
 }
 
 export function recurrenceDates(startDate: string, recurrence: string, throughDate: string, limit = 5000): string[] {
