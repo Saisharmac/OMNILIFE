@@ -7,7 +7,7 @@ self.addEventListener('install', event => {
     try {
       const response = await fetch('./index.html');
       const html = await response.text();
-      const paths = [...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)].map(m => m[1]);
+      const paths = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(m => m[1]);
       await Promise.all(paths.map(async path => { try { await cache.add(new URL(path, self.registration.scope).toString()); } catch {} }));
     } catch {}
   })());
