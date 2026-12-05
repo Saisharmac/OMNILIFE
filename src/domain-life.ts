@@ -12,6 +12,12 @@ export interface NutritionTotals {
   waterGlasses: number
 }
 
+export function scaleFoodMacros(perServing: PlainRecord, servings: unknown): Record<string, number> {
+  const multiplier = Math.max(0, numeric(servings))
+  const fields = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar']
+  return Object.fromEntries(fields.map(field => [field, Math.round(numeric(perServing[field]) * multiplier * 100) / 100]))
+}
+
 export function nutritionTotals(entries: PlainRecord[]): NutritionTotals {
   return entries.reduce<NutritionTotals>((total, entry) => {
     if (entry.meal === 'Water') {
