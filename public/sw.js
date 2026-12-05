@@ -1,4 +1,4 @@
-const CACHE = 'omnilife-shell-v4';
+const CACHE = 'omnilife-shell-v5';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
@@ -7,7 +7,7 @@ self.addEventListener('install', event => {
     try {
       const response = await fetch('./index.html');
       const html = await response.text();
-      const paths = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css))"/g)].map(m => m[1]);
+      const paths = [...html.matchAll(/(?:src|href)="([^"]+\\.(?:js|css))"/g)].map(m => m[1]);
       await Promise.all(paths.map(async path => { try { await cache.add(new URL(path, self.registration.scope).toString()); } catch {} }));
     } catch {}
   })());
