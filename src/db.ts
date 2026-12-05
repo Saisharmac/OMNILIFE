@@ -1,11 +1,13 @@
 import Dexie, { type Table } from 'dexie'
 export type Kind='account'|'transaction'|'investment'|'loan'|'goal'|'budget'|'task'|'event'|'idea'|'food'|'foodEntry'|'journal'|'setting'
 export interface RecordBase {id:string;kind:Kind;title:string;date?:string;createdAt:string;updatedAt:string;[key:string]:any}
+export interface LocalBackup {id:string;scheduledFor:string;createdAt:string;payload:any}
 
 const validKinds = new Set<Kind>(['account','transaction','investment','loan','goal','budget','task','event','idea','food','foodEntry','journal','setting'])
 
 class OmniDB extends Dexie {
   records!: Table<RecordBase,string>
+  backups!: Table<LocalBackup,string>
   constructor(){
     super('omnilife-local')
     this.version(1).stores({records:'id,kind,date,title,createdAt,updatedAt'})
@@ -14,6 +16,10 @@ class OmniDB extends Dexie {
     })
     this.version(3).stores({records:'id,kind,date,title,createdAt,updatedAt,account,accountId,toAccount,toAccountId,category,status,recurrenceSource,occurrenceKey'}).upgrade(async tx=>{
       await tx.table('records').toCollection().modify((r:any)=>{r.updatedAt ||= r.createdAt || new Date().toISOString()})
+    })
+    this.version(4).stores({
+      records:'id,kind,date,title,createdAt,updatedAt,account,accountId,toAccount,toAccountId,category,status,recurrenceSource,occurrenceKey',
+      backups:'id,scheduledFor,createdAt',
     })
   }
 }
