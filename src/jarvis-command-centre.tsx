@@ -89,7 +89,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const allTraining=records.filter(r=>r.kind==='setting'&&r.title==='training-session')
   const recoverySnapshot=calculateRecoverySnapshot(allTraining as any[],todayMeals as any[],todaySupplements as any[],Number(fitnessProfile.weight||0),new Date(),recoveryCheckin)
   const trainingAnalytics=calculateTrainingAnalytics(allTraining as any[])
-  const supplementStatus=supplementDefinitions.length?`${todaySupplements.length} of ${supplementDefinitions.length} supplements logged`:'no supplement list configured'
+  const supplementStatus=supplementDefinitions.length?`${todaySupplements.length} dose event(s) across ${new Set(todaySupplements.map(r=>r.value?.supplementId)).size} supplement(s) of ${supplementDefinitions.length} configured`:'no supplement list configured'
   const briefingText=`Today's OMNILIFE briefing. Productivity: ${overdueCount} overdue tasks, ${dueTodayCount} tasks due today, ${eventTodayCount} events and ${pendingHabitCount} habits awaiting check-in. Nutrition: ${Math.round(todayCalories)} kilocalories, ${Math.round(todayProtein)} grams protein and ${Math.round(todayCarbs)} grams carbohydrates logged. Hydration: ${Math.round(todayWater)} millilitres of water. Supplements: ${supplementStatus}. Training: ${todayTraining.length} workout entries today; ${trainingAnalytics.sessions28d} sessions in the last 28 days. Estimated readiness ${recoverySnapshot.readiness} out of 100 and acute training stress ${recoverySnapshot.acuteStress} out of 100. These recovery numbers are local training-load estimates, not measured biomarkers.`
 
   const briefingDismissed=records.some(r=>r.kind==='setting'&&r.title===`jarvis-briefing-dismissed-${today}`)
