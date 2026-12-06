@@ -94,7 +94,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     await addRecord({kind:'setting',title:'jarvis-message',date:today,value:{role,text,createdAt:new Date().toISOString()}})
   }
   function parseTasks(text:string):DraftTask[]{
-    const parts=text.split(/[,;\\n]|\\band then\\b|\\balso\\b/i).map(clean).filter(Boolean)
+    const parts=text.split(/[,;\n]|\band then\b|\balso\b/i).map(clean).filter(Boolean)
     return parts.map(title=>({title:title.replace(/^(tomorrow|i will|i'll|need to|want to|add|create)\s+/i,''),date:tomorrow(),priority:/urgent|important|must/i.test(title)?'High':'Medium'})).filter(x=>x.title.length>1).slice(0,12)
   }
   async function handle(raw:string){
