@@ -155,6 +155,15 @@ describe('task summary accounting', () => {
     })
   })
 
+  it('does not hide a master task scheduled today when its daily allocations are only in a future week', () => {
+    const result = summarizeTasks([
+      task('master', { status: 'In progress', start: '2026-12-07T08:00' }),
+      task('future-allocation', { status: 'Not started', start: '2026-12-14T08:00', allocationDate: '2026-12-14', planAllocation: true, planGroupId: 'master' }),
+    ], '2026-12-07')
+    expect(result.plannedToday).toBe(1)
+    expect(result.plannedAllocations).toBe(1)
+  })
+
   it('returns zero-safe values for an empty task list', () => {
     expect(summarizeTasks([], '2026-12-06')).toEqual({
       completed: 0, open: 0, active: 0, deferred: 0, cancelled: 0,

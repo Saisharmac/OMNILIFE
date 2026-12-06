@@ -25,6 +25,10 @@ describe('OMNI budget intent',()=>{
   it('does not create a duplicate category budget for the same month',()=>{
     expect(parseBudgetIntent([budget('Food','2026-12',9000)],'Set a food budget of ₹10,000 for December 2026','2026-12-06')).toMatchObject({status:'already-exists',category:'Food',month:'2026-12',budgetId:'budget-1'})
   })
+  it('uses canonical integer paise when showing an existing budget',()=>{
+    const existing={...budget('Food','2026-12',90),limit:90,limitMinor:12345}
+    expect(parseBudgetIntent([existing],'Set a food budget of ₹10,000 for December 2026','2026-12-06')).toMatchObject({status:'already-exists',limitMinor:12345})
+  })
   it('does not consume a finance summary query',()=>{
     expect(parseBudgetIntent([],'budget status','2026-12-06')).toEqual({status:'not-budget'})
   })

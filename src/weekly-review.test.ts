@@ -10,5 +10,26 @@ describe('weekly review aggregation',()=>{
   const summary=weeklySummary(rows,'2026-12-06')
   expect(summary.taskCount).toBe(2);expect(summary.completedCount).toBe(1);expect(summary.eventCount).toBe(1);expect(summary.focusMinutes).toBe(90);expect(summary.habitCheckIns).toBe(1);expect(summary.habitOpportunities).toBe(7)
  })
+ it('counts scheduled-only tasks and daily plan allocations without counting their master twice',()=>{
+  const rows=[
+   row('scheduled','task',{start:'2026-12-02T09:00',status:'Completed'}),
+   row('master','task',{date:'2026-12-02',status:'Not started',planStartDate:'2026-12-01',planEndDate:'2026-12-03'}),
+   row('allocation-1','task',{planAllocation:true,allocationType:'daily',planGroupId:'master',allocationDate:'2026-12-01',start:'2026-12-01T09:00',status:'Completed'}),
+   row('allocation-2','task',{planAllocation:true,allocationType:'daily',planGroupId:'master',allocationDate:'2026-12-02',start:'2026-12-02T09:00',status:'Not started'}),
+  ]
+  const summary=weeklySummary(rows,'2026-12-06')
+  expect(summary.taskCount).toBe(3)
+  expect(summary.completedCount).toBe(2)
+ })
+ it('counts events that overlap the week and merges overlapping journal time',()=>{
+  const rows=[
+   row('spanning-event','event',{date:'2026-11-29',endDate:'2026-12-02'}),
+   row('journal-a','journal',{date:'2026-12-02',actualStart:'10:00',actualEnd:'11:30'}),
+   row('journal-b','journal',{date:'2026-12-02',actualStart:'11:00',actualEnd:'12:30'}),
+  ]
+  const summary=weeklySummary(rows,'2026-12-06')
+  expect(summary.eventCount).toBe(1)
+  expect(summary.focusMinutes).toBe(150)
+ })
  it('normalizes partial reflections and tracks progress',()=>{expect(normalizeWeeklyReview({biggestWin:'Shipped'})).toMatchObject({biggestWin:'Shipped',challenge:'',lesson:'',nextWeekFocus:''});expect(weeklyReflectionProgress({biggestWin:'Win',challenge:'Friction'})).toBe(50)})
 })

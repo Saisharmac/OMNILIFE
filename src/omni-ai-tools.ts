@@ -1,4 +1,5 @@
 import type { RecordBase } from './db'
+import { toMinor } from './domain-finance'
 
 export type OmniLocalSearchCategory = 'productivity' | 'finance' | 'nutrition' | 'memories'
 
@@ -11,6 +12,8 @@ const categoryKinds: Record<Exclude<OmniLocalSearchCategory,'memories'>, string[
 }
 
 const stopWords = new Set(['the','and','for','with','from','what','when','where','which','show','find','search','my','me','did','have','has','was','were','are','how','much','many','this','that','your','last','month','week','today'])
+const numberOrNull=(value:unknown):number|null=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?null:Number(value)
+const moneyOrNull=(value:unknown,minor:unknown):number|null=>typeof minor==='number'&&Number.isSafeInteger(minor)?toMinor(value,minor)/100:numberOrNull(value)
 
 function termsOf(value:string):string[] {
   return value.toLocaleLowerCase().normalize('NFKD').replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(term=>term.length>1&&!stopWords.has(term))
@@ -29,7 +32,7 @@ function safeFields(record:RecordBase, category:OmniLocalSearchCategory): Record
       priority:record.priority||null,
       category:record.category||null,
       time:record.start||record.time||null,
-      durationMinutes:Number.isFinite(Number(record.durationMinutes))?Number(record.durationMinutes):null,
+      durationMinutes:numberOrNull(record.durationMinutes),
     }
   }
   if(category==='finance') {
@@ -38,20 +41,20 @@ function safeFields(record:RecordBase, category:OmniLocalSearchCategory): Record
       title:String(record.title||'').slice(0,100),
       date:record.date||null,
       category:record.category||null,
-      amount:Number.isFinite(Number(record.amount))?Number(record.amount):null,
+      amount:moneyOrNull(record.amount,record.amountMinor),
       paymentMethod:record.paymentMethod||null,
     }
     if(record.kind==='budget') return {
       type:'budget',
       category:record.category||record.title||null,
       month:String(record.date||'').slice(0,7)||null,
-      limit:Number.isFinite(Number(record.limit))?Number(record.limit):null,
+      limit:moneyOrNull(record.limit,record.limitMinor),
     }
     if(record.kind==='loan') return {
       type:'loan',
       title:String(record.title||'').slice(0,100),
-      outstanding:Number.isFinite(Number(record.outstanding))?Number(record.outstanding):null,
-      emi:Number.isFinite(Number(record.emi))?Number(record.emi):null,
+      outstanding:moneyOrNull(record.outstanding,record.outstandingMinor),
+      emi:moneyOrNull(record.emi,record.emiMinor),
     }
     if(record.kind==='investment') return {
       type:'investment',
@@ -71,11 +74,11 @@ function safeFields(record:RecordBase, category:OmniLocalSearchCategory): Record
     title:String(record.title||'').slice(0,100),
     date:record.date||null,
     meal:record.meal||null,
-    quantity:Number.isFinite(Number(record.quantity))?Number(record.quantity):null,
-    calories:Number.isFinite(Number(record.calories))?Number(record.calories):null,
-    protein:Number.isFinite(Number(record.protein))?Number(record.protein):null,
-    carbs:Number.isFinite(Number(record.carbs))?Number(record.carbs):null,
-    fat:Number.isFinite(Number(record.fat))?Number(record.fat):null,
+    quantity:numberOrNull(record.quantity),
+    calories:numberOrNull(record.calories),
+    protein:numberOrNull(record.protein),
+    carbs:numberOrNull(record.carbs),
+    fat:numberOrNull(record.fat),
   }
 }
 

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarRange, Check, Clock3, Save, Target, Trophy } from 'lucide-react'
 import type { RecordBase } from './db'
+import { eventOccursOnDate, taskOccursOnDate } from './domain-calendar'
+import { journalDurationMinutes } from './domain-life'
 export type WeeklyReviewData={biggestWin:string;challenge:string;lesson:string;nextWeekFocus:string}
 export function localDateKey(date:Date):string{return String(date.getFullYear()).padStart(4,'0')+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0')}
 export function weeklyRange(date:string):{start:string;end:string;days:string[]}{
@@ -16,13 +18,20 @@ export function durationMinutes(start:unknown,end:unknown):number{
 const inRange=(date:unknown,start:string,end:string)=>String(date||'')>=start&&String(date||'')<=end
 export function weeklySummary(records:RecordBase[],selectedDate:string){
  const range=weeklyRange(selectedDate)
- const tasks=records.filter(r=>r.kind==='task'&&inRange(r.date,range.start,range.end)),completed=tasks.filter(r=>r.status==='Completed')
- const events=records.filter(r=>r.kind==='event'&&inRange(r.date,range.start,range.end)),journal=records.filter(r=>r.kind==='journal'&&inRange(r.date,range.start,range.end))
- const focusMinutes=journal.reduce((sum,r)=>sum+durationMinutes(r.actualStart,r.actualEnd),0)
+ const allocationRows=records.filter(r=>r.kind==='task'&&(r.planAllocation===true||r.allocationType==='daily')&&r.archived!==true&&inRange(r.allocationDate||r.start||r.date,range.start,range.end))
+ const allocatedMasterIds=new Set(allocationRows.map(r=>String(r.planGroupId||r.masterTaskId||'')).filter(Boolean))
+ const tasks=records.filter(r=>{
+  if(r.kind!=='task'||r.archived===true)return false
+  if(r.planAllocation===true||r.allocationType==='daily')return inRange(r.allocationDate||r.start||r.date,range.start,range.end)
+  if(allocatedMasterIds.has(r.id))return false
+  return range.days.some(day=>taskOccursOnDate(r,day))
+ }),completed=tasks.filter(r=>r.status==='Completed')
+ const events=records.filter(r=>r.kind==='event'&&range.days.some(day=>eventOccursOnDate(r,day))),journal=records.filter(r=>r.kind==='journal'&&inRange(r.date,range.start,range.end))
+ const focusMinutes=journalDurationMinutes(journal,'actual')
  const habits=records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),ids=new Set(habits.map(r=>r.id))
  const logs=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('habit-log-')&&r.value?.completed===true&&inRange(r.value?.date||r.date,range.start,range.end)&&ids.has(String(r.value?.habitId||'')))
  let opportunities=0;for(const habit of habits){const created=String(habit.value?.createdOn||habit.date||range.start);for(const day of range.days)if(day>=created)opportunities++}
- const daily=range.days.map(date=>({date,label:new Date(date+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short'}),completed:completed.filter(r=>r.date===date).length,due:tasks.filter(r=>r.date===date).length}))
+ const daily=range.days.map(date=>{const dayTasks=tasks.filter(task=>task.planAllocation===true||task.allocationType==='daily'?String(task.allocationDate||task.start||task.date||'').slice(0,10)===date:taskOccursOnDate(task,date));return{date,label:new Date(date+'T12:00:00').toLocaleDateString('en-IN',{weekday:'short'}),completed:dayTasks.filter(task=>task.status==='Completed').length,due:dayTasks.length}})
  return{...range,taskCount:tasks.length,completedCount:completed.length,completionPercent:tasks.length?Math.round(completed.length/tasks.length*100):0,eventCount:events.length,journalCount:journal.length,focusMinutes,habitCount:habits.length,habitCheckIns:logs.length,habitOpportunities:opportunities,habitPercent:opportunities?Math.min(100,Math.round(logs.length/opportunities*100)):0,daily}
 }
 export function normalizeWeeklyReview(value:unknown):WeeklyReviewData{const v=value&&typeof value==='object'?value as Partial<WeeklyReviewData>:{};return{biggestWin:String(v.biggestWin??''),challenge:String(v.challenge??''),lesson:String(v.lesson??''),nextWeekFocus:String(v.nextWeekFocus??'')}}

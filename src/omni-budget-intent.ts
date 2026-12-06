@@ -1,4 +1,5 @@
 import type { RecordBase } from './db'
+import { toMinor } from './domain-finance'
 
 export type BudgetDraft={
   category:string
@@ -83,7 +84,7 @@ export function parseBudgetIntent(records:RecordBase[],text:string,today:string)
   )
   if(existing.length){
     const item=existing[0]
-    return {status:'already-exists',category:normalizedCategory,month:month!.month,budgetId:item.id,limitMinor:Math.round(Number(item.limit||0)*100)}
+    return {status:'already-exists',category:normalizedCategory,month:month!.month,budgetId:item.id,limitMinor:toMinor(item.limit,item.limitMinor)}
   }
   return {status:'ready',draft:{
     category:normalizedCategory,title:normalizedCategory,limit:amount!,limitMinor:Math.round(amount!*100),

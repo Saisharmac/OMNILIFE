@@ -7,7 +7,7 @@ export function isOpenTask(task: RecordBase): boolean {
   return !TERMINAL_TASK_STATES.includes(String(task.status || 'Not started'))
 }
 export function getSmartInbox(records: RecordBase[], date: string) {
-  const tasks = records.filter(record => record.kind === 'task' && isOpenTask(record))
+  const tasks = records.filter(record => record.kind === 'task' && record.archived !== true && record.planAllocation !== true && record.allocationType !== 'daily' && isOpenTask(record))
   const overdueTasks = tasks.filter(task => !!task.date && task.date < date).sort((a, b) => String(a.date).localeCompare(String(b.date)))
   const overdueIds = new Set(overdueTasks.map(task => task.id))
   const inboxTasks = tasks.filter(task => String(task.status || '') === 'Inbox' && !overdueIds.has(task.id)).sort((a, b) => {

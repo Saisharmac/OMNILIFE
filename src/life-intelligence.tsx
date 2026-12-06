@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { BrainCircuit, Sparkles, ShieldCheck, RefreshCw } from 'lucide-react'
 import type { RecordBase } from './db'
 import { addRecord } from './db'
-import { summarizeFinance } from './domain-finance'
+import { summarizeFinance, toMinor } from './domain-finance'
+import { nutritionTotals } from './domain-life'
 import { summarizeTasks } from './domain-tasks'
 
 type Props={records:RecordBase[];onNotice:(message:string)=>void;onRefresh:()=>Promise<void>}
@@ -26,14 +27,14 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   const tasks=records.filter(r=>r.kind==='task')
   const taskStats=summarizeTasks(tasks,day)
   const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===day)
-  const nutrition=meals.reduce((a,r)=>({calories:a.calories+n(r.calories),protein:a.protein+n(r.protein),carbs:a.carbs+n(r.carbs),fat:a.fat+n(r.fat),incompleteEntries:a.incompleteEntries+(r.nutritionIncomplete===true||r.calories==null||r.protein==null||r.carbs==null||r.fat==null?1:0)}),{calories:0,protein:0,carbs:0,fat:0,incompleteEntries:0})
+  const nutrition=nutritionTotals(meals)
   const journal=records.filter(r=>r.kind==='journal'&&r.date===day)
   const measurements=records.filter(r=>r.kind==='setting'&&r.title==='fitness-measurement').sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   const goal=localSetting(records,'fitness-goal')?.value
   const nutritionTargets=localSetting(records,'nutrition-targets')?.value||{}
   const reflections=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('daily-life-reflection-')).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
-  const income=tx.filter(r=>r.transactionType==='Income'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
-  const expense=tx.filter(r=>r.transactionType==='Expense'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
+  const income=tx.filter(r=>r.transactionType==='Income'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+toMinor(r.amount,r.amountMinor),0)/100
+  const expense=tx.filter(r=>r.transactionType==='Expense'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+toMinor(r.amount,r.amountMinor),0)/100
   return{day,month,netWorth:finance.netWorthMinor/100,cash:finance.cashMinor/100,investmentValue:finance.investmentsMinor/100,liabilities:finance.liabilitiesMinor/100,income,expense,savingsRate:finance.savingsRate,taskTotal:taskStats.uniqueTasks,openTasks:taskStats.open,overdue:taskStats.overdue,due:taskStats.dueToday,completed:taskStats.completed,meals:meals.length,...nutrition,proteinTarget:Number(nutritionTargets.protein)>0?Number(nutritionTargets.protein):null,journalEntries:journal.length,latestWeight:measurements[0]?.value?.weight??null,goal:goal?.type?String(goal.type)+' · target '+String(goal.targetWeight||'')+' kg':'Not set',reflectionCount:reflections.length}
  },[records])
  const observations=useMemo(()=>{
@@ -59,7 +60,7 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   try{
    const safeSummary={date:summary.day,finance:{netWorth:summary.netWorth,cash:summary.cash,investmentValue:summary.investmentValue,liabilities:summary.liabilities,monthIncome:summary.income,monthExpenses:summary.expense},productivity:{openTasks:summary.openTasks,overdueTasks:summary.overdue,dueToday:summary.due,completedTasks:summary.completed,totalTasks:summary.taskTotal,journalEntriesToday:summary.journalEntries},nutrition:{loggedMealsToday:summary.meals,calories:summary.calories,proteinGrams:summary.protein,carbsGrams:summary.carbs,fatGrams:summary.fat,incompleteEntries:summary.incompleteEntries},fitness:{latestRecordedWeightKg:summary.latestWeight,goal:summary.goal}}
    const prompt='You are OMNILIFE, a careful personal operating-system analyst. Review these aggregate metrics from the user\'s own local modules. Identify cross-domain relationships, distinguish facts from hypotheses, do not diagnose health conditions or recommend specific investments, and give at most 5 practical next actions. Mention missing/incomplete data. Do not invent trends from a single day. Return concise headings and bullets. Data: '+JSON.stringify(safeSummary)
-   const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3}})})
+   const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3}})})
    const payload=await response.json()
    if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
    const text=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()

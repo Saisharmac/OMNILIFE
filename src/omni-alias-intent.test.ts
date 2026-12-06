@@ -11,6 +11,10 @@ describe('OMNI approved alias intent',()=>{
     const r=parseAliasIntent([record('f1','food','Banana')],'Remember "yellow fruit" as an alias for "Banana"')
     expect(r).toMatchObject({status:'ready',draft:{domain:'nutrition-food',targetId:'f1'}})
   })
+  it('does not offer archived food entries as alias targets',()=>{
+    const archived={...record('f1','food','Banana'),active:false}
+    expect(parseAliasIntent([archived],'Remember yellow fruit as an alias for Banana')).toMatchObject({status:'missing-target'})
+  })
   it('does not guess when a target does not exist',()=>{
     expect(parseAliasIntent([],'Remember "main account" as an alias for "HDFC Savings"')).toMatchObject({status:'missing-target'})
   })

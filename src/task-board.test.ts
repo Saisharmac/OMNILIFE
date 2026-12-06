@@ -106,6 +106,11 @@ describe('task board grouping and date views', () => {
       .sort(compareTasksByDueDate).map(item => item.id)).toEqual(['scheduled only', 'later scheduled'])
   })
 
+  it('falls back to the explicit due date for legacy time-only starts', () => {
+    const legacy = task('legacy-time', 'Not started', { date: '2026-12-06', start: '09:00' })
+    expect(filterTasksByDateScope([legacy], 'Today', '2026-12-06').map(item => item.id)).toEqual(['legacy-time'])
+  })
+
   it('routes only supported task statuses', () => {
     expect(normalizeTaskStatus('Completed')).toBe('Completed')
     expect(normalizeTaskStatus('Deleted')).toBe('Not started')

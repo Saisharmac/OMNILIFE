@@ -45,6 +45,17 @@ describe('multi-day task planning', () => {
     expect(() => reconcileDailyPlan(master({ dailyMinutes: 0 }), [], () => 'id')).toThrow(/Daily minutes/)
   })
 
+  it('archives duplicate active allocations for the same date while preserving the canonical row', () => {
+    const existing = [
+      { id: 'day-1', kind: 'task', title: 'First', createdAt: 'old', updatedAt: 'old', planGroupId: 'master-1', planAllocation: true, allocationDate: '2026-12-07', status: 'Completed', actual: 60 },
+      { id: 'day-duplicate', kind: 'task', title: 'Duplicate', createdAt: 'old', updatedAt: 'old', planGroupId: 'master-1', planAllocation: true, allocationDate: '2026-12-07', status: 'In progress', actual: 20 },
+    ] as RecordBase[]
+    const result = reconcileDailyPlan(master(), existing, () => 'new-id', '2026-12-06T00:00:00.000Z')
+    expect(result.archivedIds).toEqual(['day-duplicate'])
+    expect(result.upserts.find(row => row.id === 'day-1')).toMatchObject({ status: 'Completed', actual: 60, archived: false })
+    expect(result.upserts.find(row => row.id === 'day-duplicate')).toMatchObject({ status: 'In progress', actual: 20, archived: true })
+  })
+
   it('archives allocations when a plan range is intentionally cleared', () => {
     const existing = [{ id: 'day-1', kind: 'task', title: 'Old', createdAt: 'old', updatedAt: 'old', planGroupId: 'master-1', planAllocation: true, allocationDate: '2026-12-07' }] as RecordBase[]
     const result = reconcileDailyPlan(master({ planStartDate: '', planEndDate: '' }), existing, () => 'new-id')

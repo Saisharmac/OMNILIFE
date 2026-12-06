@@ -66,7 +66,7 @@ export function summarizeFinance(accounts: PlainRecord[], transactions: PlainRec
   const cashMinor = Array.from(accountBalances.entries()).reduce((total, [id, value]) => total + (investmentAccountIds.has(id) ? 0 : value), 0)
   const investmentAccountCashMinor = Array.from(accountBalances.entries()).reduce((total, [id, value]) => total + (investmentAccountIds.has(id) ? value : 0), 0)
   const investmentsMinor = sum(investments, item => toMinor(item.value, item.valueMinor)) + investmentAccountCashMinor
-  const liabilitiesMinor = sum(loans, item => toMinor(item.outstanding, item.outstandingMinor))
+  const liabilitiesMinor = sum(loans, item => Math.max(0, toMinor(item.outstanding, item.outstandingMinor)))
   const assetsMinor = cashMinor + investmentsMinor
   const netWorthMinor = assetsMinor - liabilitiesMinor
   const savingsRate = monthIncomeMinor > 0 ? (monthIncomeMinor - monthExpensesMinor) / monthIncomeMinor : null

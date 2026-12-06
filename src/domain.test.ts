@@ -69,6 +69,12 @@ describe('finance calculations', () => {
     expect(summary.assetsMinor).toBe(35000)
   })
 
+  it('does not let a negative liability inflate net worth', () => {
+    const summary = summarizeFinance([], [], [], [{ outstanding: -500, outstandingMinor: -50000 }], '2026-12')
+    expect(summary.liabilitiesMinor).toBe(0)
+    expect(summary.netWorthMinor).toBe(0)
+  })
+
   it('returns no savings rate when the selected month has no income', () => {
     const summary = summarizeFinance([], [{ transactionType: 'Income', date: '2026-11', amount: 100 }], [], [], '2026-12')
     expect(summary.savingsRate).toBeNull()
@@ -159,6 +165,17 @@ describe('nutrition, recurrence and backup', () => {
     ])
     expect(totals.incompleteEntries).toBe(2)
     expect(totals.calories).toBe(190)
+  })
+
+  it('marks blank, negative and non-finite macro fields incomplete and excludes them from totals', () => {
+    const totals = nutritionTotals([
+      { meal: 'Snack', calories: '', protein: 10, carbs: 5, fat: 2 },
+      { meal: 'Lunch', calories: 500, protein: -4, carbs: Number.NaN, fat: 10 },
+    ])
+    expect(totals.incompleteEntries).toBe(2)
+    expect(totals.calories).toBe(500)
+    expect(totals.protein).toBe(10)
+    expect(totals.carbs).toBe(5)
   })
 
   it('scales a saved food nutrition profile by servings', () => {

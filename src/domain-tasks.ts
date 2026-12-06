@@ -129,7 +129,7 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   const inProgress = obligations.filter(task => normalizeTaskStatus(task.status) === 'In progress').length
   const notStarted = obligations.filter(task => ['Inbox', 'Not started'].includes(normalizeTaskStatus(task.status))).length
   const dueToday = activeTasks.filter(task => taskDueDate(task) === today).length
-  const allocationGroups = new Set(allocations.map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || '')))
+  const allocationGroups = new Set(allocations.filter(task => taskScheduledDate(task) === today).map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || '')))
   const plannedToday = concrete.filter(task => task.archived !== true).filter(task => {
     if (taskScheduledDate(task) !== today) return false
     if (task.planAllocation === true || task.allocationType === 'daily') return true

@@ -33,6 +33,17 @@ describe('training recovery estimate',()=>{
   expect(rested.sleepScore).toBe(100)
   expect(tired.subjectiveRecovery).toBeLessThan(rested.subjectiveRecovery||0)
  })
+ it('uses the most recent workout when reporting time since training',()=>{
+  const sessions=[
+   {createdAt:'2026-12-05T12:00:00.000Z',value:{trainingType:'Resistance',durationMinutes:45,rpe:7}},
+   {createdAt:'2026-12-06T11:00:00.000Z',value:{trainingType:'Resistance',durationMinutes:30,rpe:6}},
+   {createdAt:'2026-12-06T10:00:00.000Z',value:{trainingType:'Cardio',durationMinutes:30,rpe:5}},
+  ]
+  const result=calculateRecoverySnapshot(sessions,[],[],70,now)
+  expect(result.resistanceHoursSince).toBe(1)
+  expect(result.cardioHoursSince).toBe(2)
+  expect(result.mpsPhase).toContain('Early')
+ })
  it('clamps high stress and readiness outputs to display-safe bounds',()=>{
   const sessions=Array.from({length:8},(_,i)=>({createdAt:'2026-12-06T11:00:00.000Z',value:{trainingType:'Resistance',muscleGroups:['Back'],sets:30,reps:30,weightKg:250,rpe:10,durationMinutes:300}}))
   const result=calculateRecoverySnapshot(sessions,[],[],75,now)

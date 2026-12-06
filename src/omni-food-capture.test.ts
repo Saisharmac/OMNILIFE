@@ -14,6 +14,10 @@ describe('OMNI food capture',()=>{
   expect(r.status).toBe('ready')
   if(r.status==='ready')expect(r).toMatchObject({food:{title:'Banana'},quantity:1,macros:{calories:105}})
  })
+ it('does not capture an archived food library item',()=>{
+  const archived={...food('Banana','1 medium banana'),active:false}
+  expect(resolveFoodCapture([archived],'I ate banana')).toEqual({status:'not-found'})
+ })
  it('ignores aliases that point to a missing food record',()=>expect(resolveFoodCapture([{id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'yellow fruit',domain:'nutrition-food',targetId:'gone',active:true},createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'}],'I ate yellow fruit')).toEqual({status:'not-found'}))
  it('ignores an inactive approved food alias',()=>{
   const alias:RecordBase={id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'yellow fruit',domain:'nutrition-food',targetId:'Banana',active:false},createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'}

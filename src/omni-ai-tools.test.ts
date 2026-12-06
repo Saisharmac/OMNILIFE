@@ -22,6 +22,16 @@ describe('OMNI opt-in local agent tools',()=>{
   expect(results[0]).not.toHaveProperty('accountId')
   expect(results[0]).not.toHaveProperty('notes')
  })
+ it('keeps missing nutrition and finance values unknown instead of exposing false zeroes',()=>{
+  const records=[
+   record('food1','foodEntry','Unknown meal',{calories:null,protein:'',carbs:10,fat:null}),
+   record('budget1','budget','Food',{limit:null,limitMinor:12345}),
+   record('tx1','transaction','Unpriced',{transactionType:'Expense',amount:null,amountMinor:2500}),
+  ]
+  expect(searchOptInLocalRecords(records,'nutrition','Unknown')).toMatchObject([{calories:null,protein:null,carbs:10,fat:null}])
+  expect(searchOptInLocalRecords(records,'finance','Food')).toMatchObject([{limit:123.45}])
+  expect(searchOptInLocalRecords(records,'finance','Unpriced')).toMatchObject([{amount:25}])
+ })
  it('never returns records from a category that is not approved',()=>{
   const records=[record('t1','task','Study today'),record('tx1','transaction','Lunch expense')]
   expect(executeOmniLocalTool('search_local_records',{query:'Study',category:'productivity'},records,['finance'])).toMatchObject({ok:false})

@@ -16,7 +16,7 @@ export function parseAliasIntent(records:RecordBase[],text:string):AliasCapture{
   const alias=unquote(match[1]),target=unquote(match[2]),aliasKey=normalize(alias),targetKey=normalize(target)
   if(!aliasKey||aliasKey.length<2)return {status:'missing-target',alias}
   const candidates=records.filter(record=>
-    (record.kind==='account'||(record.kind==='food'&&record.value?.active!==false))&&normalize(record.title)===targetKey
+    (record.kind==='account'||(record.kind==='food'&&record.active!==false))&&normalize(record.title)===targetKey
   )
   if(!candidates.length)return {status:'missing-target',alias}
   if(candidates.length>1)return {status:'ambiguous',alias,matches:candidates.map(item=>item.kind+': '+item.title)}

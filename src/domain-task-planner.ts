@@ -51,7 +51,7 @@ export function reconcileDailyPlan(
 ): DailyPlanReconciliation {
   const related = existing.filter(row => row.kind === 'task' && (row.planGroupId === master.id || row.masterTaskId === master.id) && (row.planAllocation === true || row.allocationType === 'daily'))
   const activeByDate = new Map<string, RecordBase>()
-  for (const row of related) {
+  for (const row of related.filter(item => item.archived !== true)) {
     const date = String(row.allocationDate || row.start || row.date || '').slice(0, 10)
     if (date && !activeByDate.has(date)) activeByDate.set(date, row)
   }
@@ -96,7 +96,11 @@ export function reconcileDailyPlan(
     upserts.push(row)
     if (!previous) createdCount++
   }
-  const archivedIds = related.filter(row => !dateSet.has(String(row.allocationDate || row.start || row.date || '').slice(0, 10)) && row.archived !== true).map(row => row.id)
+  const archivedIds = related.filter(row => {
+    if (row.archived === true) return false
+    const date = String(row.allocationDate || row.start || row.date || '').slice(0, 10)
+    return !dateSet.has(date) || activeByDate.get(date)?.id !== row.id
+  }).map(row => row.id)
   for (const row of related) {
     if (archivedIds.includes(row.id)) upserts.push({ ...row, archived: true, archivedAt: now, updatedAt: now })
   }

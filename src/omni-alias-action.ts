@@ -23,7 +23,7 @@ function registerAliasAction():void{
         await db.transaction('rw',db.records,async()=>{
           const target=await db.records.get(targetId)
           const expectedKind=domain==='finance-account'?'account':'food'
-          if(!target||target.kind!==expectedKind||target.title!==targetName)throw new Error('The saved target changed or no longer exists. Prepare the alias again.')
+          if(!target||target.kind!==expectedKind||target.title!==targetName||(expectedKind==='food'&&target.active===false))throw new Error('The saved target changed, was archived or no longer exists. Prepare the alias again.')
           const current=await db.records.where('kind').equals('setting').filter(record=>
             record.title==='omni-alias'&&record.value?.active!==false&&record.value?.domain===domain&&
             String(record.value?.alias||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()===normalized

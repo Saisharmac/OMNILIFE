@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addRecord, updateRecord, type RecordBase } from './db'
 import { Moon, Sun, X, Save, Sparkles } from 'lucide-react'
+import { eventOccursOnDate, taskOccursOnDate } from './domain-calendar'
+import { isTaskActive } from './domain-tasks'
+import { toMinor } from './domain-finance'
 
 type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void }
 type Question = { id: string; prompt: string; hint?: string }
@@ -11,13 +14,15 @@ const panel: React.CSSProperties = { position:'fixed', inset:0, zIndex:60, backg
 const card: React.CSSProperties = { width:'min(680px,100%)', maxHeight:'90vh', overflow:'auto', background:'#101a29', border:'1px solid #2b4058', borderRadius:20, padding:20, color:'#e8f0fa', boxShadow:'0 25px 90px #000b' }
 const field: React.CSSProperties = { width:'100%', minHeight:76, resize:'vertical', background:'#0b1320', color:'#f8fafc', border:'1px solid #304158', borderRadius:10, padding:11, font:'inherit', fontSize:13 }
 function chooseQuestions(records: RecordBase[], session: 'morning'|'evening', day: string): Question[] {
-  const tasks = records.filter(r=>r.kind==='task' && r.status!=='Completed' && r.status!=='Cancelled')
+  const allocationRows=records.filter(r=>r.kind==='task'&&(r.planAllocation===true||r.allocationType==='daily')&&r.archived!==true&&String(r.allocationDate||r.start||r.date||'').slice(0,10)===day)
+  const allocatedMasterIds=new Set(allocationRows.map(r=>String(r.planGroupId||r.masterTaskId||'')).filter(Boolean))
+  const tasks = records.filter(r=>r.kind==='task'&&r.archived!==true&&isTaskActive(r)&&((r.planAllocation===true||r.allocationType==='daily')||!allocatedMasterIds.has(r.id)))
   const overdue = tasks.filter(r=>r.date && r.date<day)
-  const due = tasks.filter(r=>r.date===day)
-  const events = records.filter(r=>r.kind==='event' && r.date===day)
+  const due = tasks.filter(r=>taskOccursOnDate(r,day))
+  const events = records.filter(r=>r.kind==='event' && eventOccursOnDate(r,day))
   const meals = records.filter(r=>r.kind==='foodEntry' && r.date===day)
   const journal = records.filter(r=>r.kind==='journal' && r.date===day)
-  const spend = records.filter(r=>r.kind==='transaction' && r.date===day && r.transactionType==='Expense').reduce((s,r)=>s+(Number(r.amount)||0),0)
+  const spend = records.filter(r=>r.kind==='transaction' && r.date===day && r.transactionType==='Expense').reduce((s,r)=>s+toMinor(r.amount,r.amountMinor),0)/100
   const last = localSetting(records, 'daily-life-reflection-'+(session==='morning'?previousDay(day):day)+'-'+(session==='morning'?'evening':'morning'))?.value || {}
   const questions: Question[] = session==='morning'
     ? [{id:'state',prompt:'How are you feeling this morning — physically, mentally and emotionally?'},
