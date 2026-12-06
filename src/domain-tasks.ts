@@ -10,6 +10,11 @@ export type TaskLike = {
   recurrence?: string
   recurrenceSource?: string
   recurrenceState?: unknown
+  recurrenceDay?: unknown
+  checklist?: unknown
+  actual?: unknown
+  completedAt?: unknown
+  completionDate?: unknown
   [key: string]: unknown
 }
 
@@ -44,8 +49,8 @@ export function isConcreteTask(task: TaskLike): boolean {
 
 
 /** Create an independent task occurrence without carrying completion or time-tracking state forward. */
-export function resetRecurringTaskProgress<T extends TaskLike>(task: T): T {
-  const copy = { ...task, status: 'Not started' } as T
+export function resetRecurringTaskProgress(task: TaskLike): TaskLike {
+  const copy: TaskLike = { ...task, status: 'Not started' }
   if (Array.isArray(task.checklist)) {
     copy.checklist = task.checklist.map((item: unknown) => {
       if (typeof item === 'string') return { text: item, done: false }
