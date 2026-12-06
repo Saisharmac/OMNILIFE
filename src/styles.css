@@ -1026,3 +1026,8 @@ button{touch-action:manipulation}
 .onboarding-actions>div{display:flex;gap:8px;flex-wrap:wrap}
 @media(max-width:520px){.onboarding-backdrop{padding:10px}.onboarding-dialog{padding:19px;border-radius:17px}.onboarding-actions{align-items:stretch}.onboarding-actions>div{flex:1;justify-content:flex-end}.onboarding-actions .primary-btn{white-space:normal}}
 @media(prefers-reduced-motion:reduce){.onboarding-progress span{transition:none}}
+
+.support-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.support-actions a{text-decoration:none}
+.support-actions a:focus-visible{outline:2px solid #67dff8;outline-offset:3px}
+@media(max-width:520px){.support-actions>*{flex:1 1 100%}}
