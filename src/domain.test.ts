@@ -58,7 +58,7 @@ describe('finance calculations', () => {
     expect(summary.netWorthMinor).toBe(11550)
   })
 
-  it('returns no savings rate when the selected month has no income', () => {
+  it('classifies brokerage account cash as investment assets, not everyday cash', () => {\n    const summary = summarizeFinance([\n      { id: 'bank', title: 'Savings', accountType: 'Savings', openingBalance: 100 },\n      { id: 'broker', title: 'Brokerage', accountType: 'Investment account', openingBalance: 50 },\n    ], [], [{ value: 200 }], [], '2026-12')\n    expect(summary.cashMinor).toBe(10000)\n    expect(summary.investmentsMinor).toBe(25000)\n    expect(summary.assetsMinor).toBe(35000)\n  })\n\n  it('returns no savings rate when the selected month has no income', () => {
     const summary = summarizeFinance([], [{ transactionType: 'Income', date: '2026-11', amount: 100 }], [], [], '2026-12')
     expect(summary.savingsRate).toBeNull()
   })
