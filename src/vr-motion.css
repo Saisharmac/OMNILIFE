@@ -75,14 +75,14 @@ body::before {
 }
 .main { perspective: 1400px; transform-style: preserve-3d; }
 .main > :not(.topbar):not(footer) {
-  animation: omni-page-enter .46s cubic-bezier(.2,.78,.18,1) both;
+  animation: omni-page-enter .28s cubic-bezier(.2,.78,.18,1) both;
   backface-visibility: hidden;
 }
-.main > :nth-child(2) { animation-delay: 24ms; }
-.main > :nth-child(3) { animation-delay: 52ms; }
-.main > :nth-child(4) { animation-delay: 78ms; }
-.main > :nth-child(5) { animation-delay: 104ms; }
-.main > :nth-child(6) { animation-delay: 130ms; }
+.main > :nth-child(2) { animation-delay: 12ms; }
+.main > :nth-child(3) { animation-delay: 24ms; }
+.main > :nth-child(4) { animation-delay: 36ms; }
+.main > :nth-child(5) { animation-delay: 48ms; }
+.main > :nth-child(6) { animation-delay: 60ms; }
 
 .brand-mark {
   position: relative;
