@@ -15,6 +15,16 @@ describe('OMNI food capture',()=>{
   if(r.status==='ready')expect(r).toMatchObject({food:{title:'Banana'},quantity:1,macros:{calories:105}})
  })
  it('ignores aliases that point to a missing food record',()=>expect(resolveFoodCapture([{id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'yellow fruit',domain:'nutrition-food',targetId:'gone',active:true},createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'}],'I ate yellow fruit')).toEqual({status:'not-found'}))
+ it('ignores an inactive approved food alias',()=>{
+  const alias:RecordBase={id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'yellow fruit',domain:'nutrition-food',targetId:'Banana',active:false},createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'}
+  expect(resolveFoodCapture([food('Banana','1 medium banana'),alias],'I ate yellow fruit')).toEqual({status:'not-found'})
+ })
+ it('uses a direct saved food name before an alias that shares the same phrase',()=>{
+  const alias:RecordBase={id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'banana',domain:'nutrition-food',targetId:'Apple',active:true},createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'}
+  const r=resolveFoodCapture([food('Banana','1 medium banana'),food('Apple','1 medium apple'),alias],'I ate banana')
+  expect(r.status).toBe('ready')
+  if(r.status==='ready')expect(r.food.title).toBe('Banana')
+ })
  it('rejects gram-based descriptions even when they name banana',()=>expect(resolveFoodCapture([food('Banana','100 g banana')],'I ate banana')).toMatchObject({status:'serving-ambiguous'}))
  it('rejects catalogue servings that contain two bananas',()=>expect(resolveFoodCapture([food('Banana','2 medium bananas')],'I ate banana')).toMatchObject({status:'serving-ambiguous'}))
  it('rejects a cup measure when the command asks for a banana',()=>expect(resolveFoodCapture([food('Banana','1 cup mashed banana')],'I ate banana')).toMatchObject({status:'serving-ambiguous'}))
