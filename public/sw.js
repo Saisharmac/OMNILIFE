@@ -1,4 +1,4 @@
-const CACHE = 'omnilife-shell-v17';
+const CACHE = 'omnilife-shell-v18';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 const scopeUrl = (path) => new URL(path, self.registration.scope).toString();
