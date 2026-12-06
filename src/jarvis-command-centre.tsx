@@ -20,6 +20,7 @@ import { executeLoanAction } from './omni-loan-action'
 import { parseAliasIntent, type AliasDraft } from './omni-alias-intent'
 import { executeAliasAction } from './omni-alias-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
+import { omniOpenShortcutLabel } from './omni-accessibility'
 import { buildOmniGeminiPrompt, describeOmniCapabilities, parseOmniGeminiResponse, rankOmniCapabilities } from './omni-ai-intelligence'
 import { executeOmniLocalTool, omniLocalToolDeclaration, type OmniLocalSearchCategory } from './omni-ai-tools'
 
@@ -59,6 +60,8 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [includeFinance,setIncludeFinance]=useState(false)
   const [includeNutrition,setIncludeNutrition]=useState(false)
   const [includeConversation,setIncludeConversation]=useState(false)
+  const [accessibilityLargeText,setAccessibilityLargeText]=useState(false)
+  const [accessibilityHighContrast,setAccessibilityHighContrast]=useState(false)
   const [allowLocalLookup,setAllowLocalLookup]=useState(false)
   const approvedLookupCategories:OmniLocalSearchCategory[]=[...(includeProductivity?['productivity' as const]:[]),...(includeFinance?['finance' as const]:[]),...(includeNutrition?['nutrition' as const]:[]),...(includeMemory?['memories' as const]:[])]
   const [agentMode,setAgentMode]=useState('General')
@@ -72,6 +75,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [budgetDraft,setBudgetDraft]=useState<BudgetDraft|null>(null)
   const [loanDraft,setLoanDraft]=useState<LoanDraft|null>(null)
   const [aliasDraft,setAliasDraft]=useState<AliasDraft|null>(null)
+  const messageInputRef=useRef<HTMLInputElement|null>(null)
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const voiceSessionRef=useRef(false)
   const speakingRef=useRef(false)
@@ -117,7 +121,8 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   useEffect(()=>{active.current=true;return()=>{active.current=false;voiceSessionRef.current=false;if(restartTimer.current)window.clearTimeout(restartTimer.current);if(sessionTimer.current)window.clearTimeout(sessionTimer.current);recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
   useEffect(()=>{setNotificationPermission(typeof Notification==='undefined'?'unsupported':Notification.permission)},[])
   useEffect(()=>{if(!('speechSynthesis'in window))return;const synth=window.speechSynthesis;const refresh=()=>setAvailableVoices(synth.getVoices());refresh();synth.addEventListener('voiceschanged',refresh);return()=>synth.removeEventListener('voiceschanged',refresh)},[])
-  useEffect(()=>{if(!ready)return;const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{};setVoiceLanguage(String(pref.voiceLanguage||'en-IN'));setVoiceRate(Math.min(1.5,Math.max(0.7,Number(pref.voiceRate)||1)));setVoiceURI(String(pref.voiceURI||''))},[ready])
+  useEffect(()=>{if(!ready)return;const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{};setVoiceLanguage(String(pref.voiceLanguage||'en-IN'));setVoiceRate(Math.min(1.5,Math.max(0.7,Number(pref.voiceRate)||1)));setVoiceURI(String(pref.voiceURI||''));setAccessibilityLargeText(pref.accessibilityLargeText===true);setAccessibilityHighContrast(pref.accessibilityHighContrast===true)},[ready])
+  useEffect(()=>{if(currentPage!=='jarvis')return;const timer=window.setTimeout(()=>messageInputRef.current?.focus({preventScroll:true}),80);return()=>window.clearTimeout(timer)},[currentPage])
   useEffect(()=>{if(!ready)return;const audit=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-action-audit').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt)))[0];if(audit)setLastActionAudit(audit);const history=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-message').sort((a,b)=>String(a.value?.createdAt||a.createdAt).localeCompare(String(b.value?.createdAt||b.createdAt))).slice(-30).map(r=>({role:r.value?.role==='you'?'you' as const:'jarvis' as const,text:String(r.value?.text||'')}));if(history.length)setMessages(history)},[ready])
   useEffect(()=>{
     let stopped=false
@@ -790,29 +795,32 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     await onRefresh()
   }
 
-  return <div>
+  return <div className={'omni-assistant'+(accessibilityLargeText?' omni-large-text':'')+(accessibilityHighContrast?' omni-high-contrast':'')}>
+    <a className="omni-skip-link" href="#omni-command-input">Skip to OMNI message box</a>
     <section style={localStyle}>
       <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
         <div><div className="eyebrow cyan">OMNILIFE OMNI · PERSONAL INTELLIGENCE</div><h2 style={{margin:'5px 0'}}>OMNI <span style={{color:'#38bdf8'}}>ONLINE</span></h2><p className="muted-note" style={{margin:0}}>Voice-first command centre · local records · approval before changes</p></div>
         <div style={{display:'flex',gap:8,alignItems:'center'}}><span className="status"><span/>LOCAL</span><Bot size={30} color="#38bdf8"/></div>
       </div>
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:16}}>
-        <button className={listening?'primary-btn':'secondary-btn'} onClick={listening?stopVoice:listen} disabled={voiceSession}><Mic size={16}/>{listening?'Listening…':'Talk to OMNI'}</button>
-        <button className={voiceSession?'primary-btn':'secondary-btn'} onClick={voiceSession?stopVoice:startVoiceSession}><Mic size={16}/>{voiceSession?'End voice session':'Start voice session'}</button>
-        <button className="secondary-btn" onClick={()=>say('OMNI is ready. What would you like to accomplish?')}><Volume2 size={16}/> Speak</button>
-        <button className="secondary-btn" onClick={stopVoice}><VolumeX size={16}/> Stop audio</button>
+        <button className={listening?'primary-btn':'secondary-btn'} onClick={listening?stopVoice:listen} disabled={voiceSession} aria-label={listening?'Stop listening':'Start voice input'} aria-pressed={listening}><Mic size={16}/>{listening?'Listening…':'Talk to OMNI'}</button>
+        <button className={voiceSession?'primary-btn':'secondary-btn'} onClick={voiceSession?stopVoice:startVoiceSession} aria-label={voiceSession?'End voice session':'Start voice session'} aria-pressed={voiceSession}><Mic size={16}/>{voiceSession?'End voice session':'Start voice session'}</button>
+        <button className="secondary-btn" onClick={()=>say('OMNI is ready. What would you like to accomplish?')} aria-label="Speak an OMNI greeting"><Volume2 size={16}/> Speak</button>
+        <button className="secondary-btn" onClick={stopVoice} aria-label="Stop speech and voice input"><VolumeX size={16}/> Stop audio</button>
       </div>
       <div style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:10}}><button className="secondary-btn" onClick={()=>onNavigate('tasks')}>Tasks</button><button className="secondary-btn" onClick={()=>onNavigate('calendar')}>Plan</button><button className="secondary-btn" onClick={()=>onNavigate('finance')}>Finance</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Nutrition</button><button className="secondary-btn" onClick={()=>onNavigate('insights')}>Insights</button><button className="secondary-btn" onClick={()=>onNavigate('home')}>Home</button></div>
       {(listening||speaking||voiceSession)&&<p className="muted-note" aria-live="polite">{voiceSession?'● Voice session active — OMNI listens after each reply and stops after five minutes.':listening?'● Listening — speak now':'◖ Speaking — tap Stop audio to interrupt'}</p>}
-      {voiceError&&<p role="status" className="muted-note">{voiceError}</p>}
+      {voiceError&&<p role="alert" aria-live="assertive" className="muted-note">{voiceError}</p>}
     </section>
     <section className="panel">
       <div className="panel-title"><div><h3>Conversation</h3><p>Use voice or type naturally. Commands run locally unless you explicitly configure an AI request.</p></div></div>
-      <div style={{display:'grid',gap:9,maxHeight:300,overflowY:'auto',padding:'4px 0'}} aria-live="polite">
+      <div id="omni-conversation-log" role="log" aria-label="OMNI conversation history" aria-live="polite" aria-relevant="additions text" style={{display:'grid',gap:9,maxHeight:300,overflowY:'auto',padding:'4px 0'}}>
         {messages.map((m,i)=><div key={i} style={{justifySelf:m.role==='you'?'end':'start',maxWidth:'90%',padding:'10px 13px',borderRadius:14,background:m.role==='you'?'rgba(56,189,248,.13)':'var(--surface,#0b1220)',border:'1px solid var(--line,#263244)'}}><small style={{display:'block',color:'#38bdf8',marginBottom:3}}>{m.role==='you'?'YOU':'OMNI'}</small>{m.text}</div>)}
       </div>
-      <div style={{display:'flex',gap:8,marginTop:14,flexWrap:'wrap'}}><input aria-label="Message OMNI" value={input} onChange={e=>{setInput(e.target.value);setAiConsent(false)}} onKeyDown={e=>{if(e.key==='Enter')void send()}} placeholder="Say or type: plan tomorrow…" style={{flex:1,minWidth:0}}/><button className="primary-btn" onClick={()=>void send()} disabled={!input.trim()||aiBusy} aria-label="Send local command"><Send size={16}/> Local</button><button className="secondary-btn" onClick={()=>void askGemini()} disabled={!input.trim()||aiBusy}><Sparkles size={16}/>{aiBusy?'Thinking…':'Ask Gemini'}</button></div>
-      <div style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:10}} aria-label="Suggested OMNI commands"><span className="muted-note">Try a command:</span>{rankOmniCapabilities(input,currentPage,4).map(capability=><button key={capability.id} type="button" className="secondary-btn" aria-label={'Use example: '+capability.example} onClick={()=>{setInput(capability.example);setAiConsent(false)}}>{capability.label}</button>)}</div>
+      {aiBusy&&<p role="status" aria-live="polite" className="muted-note">OMNI is processing your Gemini request. No records will change without your approval.</p>}
+      <div style={{display:'flex',gap:8,marginTop:14,flexWrap:'wrap'}}><input id="omni-command-input" ref={messageInputRef} aria-label="Message OMNI" aria-describedby="omni-command-help" value={input} onChange={e=>{setInput(e.target.value);setAiConsent(false)}} onKeyDown={e=>{if(e.key==='Enter')void send()}} placeholder="Say or type: plan tomorrow…" style={{flex:1,minWidth:0}}/><button className="primary-btn" onClick={()=>void send()} disabled={!input.trim()||aiBusy} aria-label="Send local command"><Send size={16}/> Local</button><button className="secondary-btn" onClick={()=>void askGemini()} disabled={!input.trim()||aiBusy} aria-label="Send this message to Gemini for reasoning"><Sparkles size={16}/>{aiBusy?'Thinking…':'Ask Gemini'}</button></div>
+      <p id="omni-command-help" className="muted-note">Press Enter to send a local command. Tab and Shift+Tab move through controls; Enter or Space activates them.</p>
+      <div role="group" style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:10}} aria-label="Suggested OMNI commands"><span className="muted-note">Try a command:</span>{rankOmniCapabilities(input,currentPage,4).map(capability=><button key={capability.id} type="button" className="secondary-btn" aria-label={'Use example: '+capability.example} onClick={()=>{setInput(capability.example);setAiConsent(false)}}>{capability.label}</button>)}</div>
       <div className="setting-row"><div><b>OMNI specialist</b><small>Choose the lens for this reply.</small></div><select value={agentMode} onChange={e=>{setAgentMode(e.target.value);setAiConsent(false)}}><option>General</option><option>Productivity</option><option>Finance</option><option>Nutrition</option><option>Learning</option><option>Strategy</option></select></div>
       <div className="panel-title" style={{marginTop:12}}><div><h3>Optional local context</h3><p>All categories are off by default. Select only what you want OMNI to use for this one Gemini request.</p></div></div>
 
@@ -892,6 +900,12 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     })}{!actionHistory.length&&<p className="muted-note">No OMNI action receipts yet. Approved local actions will appear here.</p>}</div></section>
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>OMNI action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
     {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. OMNI will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
+        <section className="panel omni-accessibility-panel">
+      <div className="panel-title"><div><h3>Accessibility preferences</h3><p>These OMNI display preferences are saved locally on this device.</p></div></div>
+      <div className="setting-row"><div><b>Larger text</b><small>Increase message, helper and control text inside OMNI.</small></div><input type="checkbox" role="switch" aria-label="Use larger text in OMNI" checked={accessibilityLargeText} onChange={e=>{setAccessibilityLargeText(e.target.checked);void savePreference('accessibilityLargeText',e.target.checked)}}/></div>
+      <div className="setting-row"><div><b>High contrast</b><small>Increase contrast for messages, borders, labels and keyboard focus.</small></div><input type="checkbox" role="switch" aria-label="Use high contrast in OMNI" checked={accessibilityHighContrast} onChange={e=>{setAccessibilityHighContrast(e.target.checked);void savePreference('accessibilityHighContrast',e.target.checked)}}/></div>
+      <p className="muted-note">Keyboard shortcut: <b>{omniOpenShortcutLabel}</b> opens OMNI and focuses the message box. Voice input starts only when you activate a voice button.</p>
+    </section>
     <section className="panel"><div className="panel-title"><div><h3>Voice settings</h3><p>Speech language and playback preferences are stored locally. Device voice availability varies by browser.</p></div></div><div className="setting-row"><div><b>Voice language</b><small>Used for speech recognition and spoken replies.</small></div><select value={voiceLanguage} onChange={e=>{setVoiceLanguage(e.target.value);void savePreference('voiceLanguage',e.target.value)}}><option value="en-IN">English (India)</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select></div><div className="setting-row"><div><b>Spoken reply speed</b><small>{voiceRate.toFixed(1)}× playback rate</small></div><input type="range" min="0.7" max="1.5" step="0.1" value={voiceRate} onChange={e=>setVoiceRate(Number(e.target.value))} onMouseUp={()=>void savePreference('voiceRate',voiceRate)} onTouchEnd={()=>void savePreference('voiceRate',voiceRate)}/></div><div className="setting-row"><div><b>Device voice</b><small>{availableVoices.length} voices available</small></div><select value={voiceURI} onChange={e=>{setVoiceURI(e.target.value);void savePreference('voiceURI',e.target.value)}}><option value="">Automatic</option>{availableVoices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></div><button className="secondary-btn" onClick={()=>say('Voice settings saved. OMNI is ready.')}><Volume2 size={15}/> Test voice</button></section>
     <section className="panel"><div className="panel-title"><div><h3>Android notifications</h3><p>Allow OMNI to notify you about check-ins while OMNILIFE remains open in the background. Closed-app delivery is not guaranteed.</p></div></div><div className="setting-row"><div><b>Permission status</b><small>{notificationPermission==='granted'?'Browser permission granted':notificationPermission==='denied'?'Permission denied in browser settings':notificationPermission==='unsupported'?'Notifications are not supported here':'Permission not requested'}</small></div><button className="secondary-btn" onClick={()=>void enableNotifications()} disabled={notificationPermission==='unsupported'}>{notificationPermission==='granted'?'Enable / refresh':'Enable notifications'}</button></div></section>
     <section className="panel"><div className="panel-title"><div><h3>Proactive check-ins</h3><p>Randomised prompts while this app is open and active. Browser background delivery is not guaranteed.</p></div></div>

@@ -1,3 +1,13 @@
+## 45.0.0 — OMNI Anywhere and accessibility
+- Added the global Alt + Shift + O keyboard shortcut to open OMNI from any workspace, with automatic focus on its message box.
+- Added a visible desktop shortcut hint and an in-assistant skip link directly to the command field.
+- Added saved, OMNI-scoped larger-text and high-contrast display modes.
+- Upgraded conversation output to an accessible screen-reader log with polite announcements, explicit busy state and assertive error announcements.
+- Added descriptive voice-control labels and pressed states for assistive technology.
+- Increased the assistant command field touch target and preserved strong keyboard focus rings; reduced-motion system preferences are honoured inside OMNI.
+- No IndexedDB schema migration.
+- Updated app version to 45.0.0 and service-worker cache to v60.
+
 ## 44.0.0 — OMNI read-only agent tools
 - Added Gemini function calling for bounded local record search across productivity, Finance, Nutrition and explicitly approved memories.
 - Local lookup remains disabled by default and requires a separate per-request permission plus the existing one-message Gemini approval.

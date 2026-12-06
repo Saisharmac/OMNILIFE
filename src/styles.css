@@ -1031,3 +1031,24 @@ button{touch-action:manipulation}
 .support-actions a{text-decoration:none}
 .support-actions a:focus-visible{outline:2px solid #67dff8;outline-offset:3px}
 @media(max-width:520px){.support-actions>*{flex:1 1 100%}}
+
+
+/* OMNI-only accessibility enhancements */
+.omni-skip-link{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden;z-index:100}
+.omni-skip-link:focus{left:14px;top:14px;width:auto;height:auto;padding:12px 16px;background:#071321;color:#fff;border:2px solid #67e8f9;border-radius:8px;outline:3px solid #fff;outline-offset:3px}
+.omni-assistant #omni-command-input{min-height:48px;min-width:0;font-size:16px;line-height:1.5;border:1px solid #53657c;border-radius:10px;padding:10px 13px;background:#091321;color:#fff}
+.omni-assistant #omni-command-input:focus-visible{outline:3px solid #67e8f9;outline-offset:3px;box-shadow:0 0 0 5px rgba(103,232,249,.2)}
+.omni-assistant .omni-accessibility-panel input[type=checkbox]{width:22px;height:22px;accent-color:#38bdf8;flex:none}
+.omni-assistant.omni-large-text .muted-note,.omni-assistant.omni-large-text .setting-row small,.omni-assistant.omni-large-text #omni-conversation-log{font-size:1.15rem!important;line-height:1.75!important}
+.omni-assistant.omni-large-text #omni-conversation-log{max-height:440px!important}
+.omni-assistant.omni-large-text #omni-command-input{min-height:56px;font-size:18px}
+.omni-assistant.omni-large-text .primary-btn,.omni-assistant.omni-large-text .secondary-btn{font-size:1rem;min-height:48px}
+.omni-assistant.omni-high-contrast .panel{background:#050a12!important;border-color:#718096!important}
+.omni-assistant.omni-high-contrast .panel-title h3,.omni-assistant.omni-high-contrast .panel b,.omni-assistant.omni-high-contrast #omni-conversation-log{color:#fff!important}
+.omni-assistant.omni-high-contrast .muted-note,.omni-assistant.omni-high-contrast .setting-row small{color:#f1f5f9!important}
+.omni-assistant.omni-high-contrast .secondary-btn{background:#172334!important;border-color:#b8d5ef!important;color:#fff!important}
+.omni-assistant.omni-high-contrast .primary-btn{background:#075985!important;border-color:#bae6fd!important;color:#fff!important}
+.omni-assistant.omni-high-contrast :focus-visible{outline:3px solid #fff!important;outline-offset:3px!important;box-shadow:0 0 0 6px #0284c7!important}
+.omni-shortcut-pill{font-size:10px;color:#c7d7e8;border:1px solid #486078;border-radius:8px;padding:7px 9px;white-space:nowrap}
+@media(max-width:650px){.omni-shortcut-pill{display:none}.omni-assistant .panel-title h3{line-height:1.4}}
+@media(prefers-reduced-motion:reduce){.omni-assistant *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
