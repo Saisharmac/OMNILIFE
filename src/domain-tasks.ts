@@ -120,7 +120,7 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   // remain independent unless explicitly marked as a plan allocation.
   const allocations = concrete.filter(task => task.planAllocation === true || task.allocationType === 'daily')
   const obligations = concrete.filter(task => !allocations.includes(task))
-  const uniqueKeys = new Set(obligations.map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || task.id || '')))
+  const uniqueKeys = new Set(obligations.filter(task => normalizeTaskStatus(task.status) !== 'Cancelled').map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || task.id || '')))
   const completed = obligations.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
   const cancelled = obligations.filter(task => normalizeTaskStatus(task.status) === 'Cancelled').length
   const deferred = obligations.filter(task => normalizeTaskStatus(task.status) === 'Deferred').length
@@ -136,7 +136,7 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
     return !allocationGroups.has(key)
   }).length
   const active = activeTasks.length
-  const total = concrete.length - cancelled
+  const total = obligations.length - cancelled
   const overdue = activeTasks.filter(task => {
     const due = taskDueDate(task)
     return Boolean(due && due < today)
