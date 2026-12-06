@@ -49,14 +49,14 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   return items
  },[summary])
  async function generate(){
-  const key=String(localSetting(records,'nutrition-ai-key')?.value?.key||'').trim()
+  const aiConfig=localSetting(records,'nutrition-ai-key')?.value||{}\n  const key=String(aiConfig.key||'').trim()\n  const model=String(aiConfig.model||'gemini-2.5-flash')
   if(!key){setError('Add your Gemini API key in Nutrition → Food Intelligence Studio first.');return}
   if(!consent){setError('Approve sending the aggregated segment summary to Gemini first.');return}
   setBusy(true);setError('');setAiText('')
   try{
    const safeSummary={date:summary.day,finance:{netWorth:summary.netWorth,cash:summary.cash,investmentValue:summary.investmentValue,liabilities:summary.liabilities,monthIncome:summary.income,monthExpenses:summary.expense},productivity:{openTasks:summary.openTasks,overdueTasks:summary.overdue,dueToday:summary.due,completedTasks:summary.completed,totalTasks:summary.taskTotal,journalEntriesToday:summary.journalEntries},nutrition:{loggedMealsToday:summary.meals,calories:summary.calories,proteinGrams:summary.protein,carbsGrams:summary.carbs,fatGrams:summary.fat},fitness:{latestRecordedWeightKg:summary.latestWeight,goal:summary.goal}}
    const prompt='You are OMNILIFE, a careful personal operating-system analyst. Review these aggregate metrics from the user\'s own local modules. Identify cross-domain relationships, distinguish facts from hypotheses, do not diagnose health conditions or recommend specific investments, and give at most 5 practical next actions. Mention missing/incomplete data. Do not invent trends from a single day. Return concise headings and bullets. Data: '+JSON.stringify(safeSummary)
-   const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3}})})
+   const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3}})})
    const payload=await response.json()
    if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
    const text=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
