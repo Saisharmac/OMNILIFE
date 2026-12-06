@@ -10,7 +10,7 @@ export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture
  if(!found.length)return {status:'not-found'}
  if(found.length>1)return {status:'ambiguous',matches:found.map(x=>x.title)}
  const food=found[0],serving=String(food.serving||'').trim()
- if(!serving||!/piece|pieces|whole|banana|apple|orange|egg|fruit/i.test(serving+' '+food.title))return {status:'serving-ambiguous',foodName:food.title,serving:serving||'not specified'}
+ if(!serving||!/piece|pieces|whole|banana|apple|orange|egg|fruit/i.test(serving))return {status:'serving-ambiguous',foodName:food.title,serving:serving||'not specified'}
  const macros=Object.fromEntries(['calories','protein','carbs','fat','fiber','sugar'].map(k=>[k,Math.round((Number(food[k])||0)*quantity*100)/100]))
  return {status:'ready',food,quantity,macros,sourceText:text}
 }
