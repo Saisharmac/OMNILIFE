@@ -223,9 +223,9 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       if(list.length){awaitingPlanDetails.current=false;setDraft(list);setDraftSource('voice planning follow-up');const response='I captured '+list.length+' item(s) for tomorrow. Review the proposed tasks and approve when ready.';await persistMessage('jarvis',response);say(response);return}
       const response='I did not hear any clear items. Please say the activities, tasks and habits you want to include, separated by commas.';await persistMessage('jarvis',response);say(response);return
     }
-    const navMatch=lower.match(/^(?:please\\s+)?(?:open|go to|show me|switch to|take me to)\\s+(?:my\\s+|the\\s+)?(.+?)$/i)
+    const navMatch=lower.match(/^(?:please\s+)?(?:open|go to|show me|switch to|take me to)\s+(?:my\s+|the\s+)?(.+?)$/i)
     if(navMatch){
-      const destination=navMatch[1].replace(/\\s+/g,' ').trim()
+      const destination=navMatch[1].replace(/\s+/g,' ').trim()
       const routes:Record<string,AppPage>={home:'home',dashboard:'home',finance:'finance',money:'finance',calendar:'calendar',plan:'calendar',schedule:'calendar',tasks:'tasks','task list':'tasks',ideas:'ideas','idea vault':'ideas',nutrition:'nutrition',food:'nutrition',journal:'journal',insights:'insights',reports:'insights',settings:'settings',more:'more',habits:'habits',templates:'templates',inbox:'inbox','weekly review':'weekly',weekly:'weekly',jarvis:'jarvis','command centre':'jarvis'}
       const destinationPage=routes[destination]
       if(destinationPage){onNavigate(destinationPage);const response='Opening '+destination+'.';await persistMessage('jarvis',response);say(response);return}
