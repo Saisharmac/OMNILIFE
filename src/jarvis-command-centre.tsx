@@ -19,7 +19,7 @@ const tomorrow = () => { const d = new Date(); d.setDate(d.getDate()+1); return 
 const clean = (s: string) => s.trim().replace(/^(please |jarvis )/i,'').replace(/[.!?]+$/,'')
 const localStyle: React.CSSProperties = { background:'linear-gradient(135deg,rgba(14,165,233,.12),rgba(99,102,241,.10))', border:'1px solid var(--line,#263244)', borderRadius:18, padding:18, marginBottom:14 }
 
-export default function OmniCommandCentre({ records, ready, onRefresh, onNotice, onNavigate }: Props) {
+export default function OmniCommandCentre({ records, currentPage = 'jarvis', ready, onRefresh, onNotice, onNavigate }: Props) {
   const [input,setInput]=useState('')
   const [listening,setListening]=useState(false)
   const [voiceSession,setVoiceSession]=useState(false)
