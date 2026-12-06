@@ -13,7 +13,7 @@ const categoryKinds: Record<Exclude<OmniLocalSearchCategory,'memories'>, string[
 
 const stopWords = new Set(['the','and','for','with','from','what','when','where','which','show','find','search','my','me','did','have','has','was','were','are','how','much','many','this','that','your','last','month','week','today'])
 const numberOrNull=(value:unknown):number|null=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?null:Number(value)
-const moneyOrNull=(value:unknown,minor:unknown):number|null=>typeof minor==='number'&&Number.isSafeInteger(minor)?minor/100:numberOrNull(value)
+const moneyOrNull=(value:unknown,minor:unknown):number|null=>typeof minor==='number'&&Number.isSafeInteger(minor)?toMinor(value,minor)/100:numberOrNull(value)
 
 function termsOf(value:string):string[] {
   return value.toLocaleLowerCase().normalize('NFKD').replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(term=>term.length>1&&!stopWords.has(term))
