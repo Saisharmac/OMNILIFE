@@ -102,15 +102,33 @@ export interface TaskSummary {
   upcoming: number
   progressDenominator: number
   progressCompleted: number
+  /** Unique obligations; daily allocations sharing a planGroupId count once. */
+  uniqueTasks: number
+  /** Individual scheduled work blocks, not master obligations. */
+  plannedAllocations: number
+  dueToday: number
+  inProgress: number
+  notStarted: number
+  plannedToday: number
 }
 
 export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   const schedules = tasks.filter(isRecurringTaskMaster)
   const concrete = tasks.filter(isConcreteTask)
+  // A duration-task planner may materialize daily work blocks as child records.
+  // They are allocations, not new obligations. Legacy and recurring records
+  // remain independent unless explicitly marked as a plan allocation.
+  const allocations = concrete.filter(task => task.planAllocation === true || task.allocationType === 'daily')
+  const obligations = concrete.filter(task => !allocations.includes(task))
+  const uniqueKeys = new Set(obligations.map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || task.id || '')))
   const completed = concrete.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
   const cancelled = concrete.filter(task => normalizeTaskStatus(task.status) === 'Cancelled').length
   const deferred = concrete.filter(task => normalizeTaskStatus(task.status) === 'Deferred').length
   const activeTasks = concrete.filter(isTaskActive)
+  const inProgress = concrete.filter(task => normalizeTaskStatus(task.status) === 'In progress').length
+  const notStarted = concrete.filter(task => ['Inbox', 'Not started'].includes(normalizeTaskStatus(task.status))).length
+  const dueToday = activeTasks.filter(task => taskDueDate(task) === today).length
+  const plannedToday = activeTasks.filter(task => taskScheduledDate(task) === today).length
   const active = activeTasks.length
   const total = concrete.length - cancelled
   const overdue = activeTasks.filter(task => {
@@ -145,5 +163,11 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
     upcoming,
     progressDenominator,
     progressCompleted,
+    uniqueTasks: uniqueKeys.size,
+    plannedAllocations: allocations.length,
+    dueToday,
+    inProgress,
+    notStarted,
+    plannedToday,
   }
 }
