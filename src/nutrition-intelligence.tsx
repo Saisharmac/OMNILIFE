@@ -37,6 +37,7 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
   if(!apiKey){setError('Add your Gemini API key in Settings → AI provider and integrations.');return}
   if(kind==='photo'&&!photo){setError('Choose a meal photo first.');return}
   if(kind==='search'&&!foodQuery.trim()){setError('Enter a food or dish name to search.');return}
+  if(kind==='search'&&(!Number.isFinite(Number(searchQuantity))||Number(searchQuantity)<=0||Number(searchQuantity)>1000)){setError('Enter a quantity greater than zero and no more than 1,000.');return}
   if(!consent){setError('Confirm that you want to send this photo or food query to Google Gemini for analysis.');return}
   setBusy(true);setError('')
   try{
@@ -77,7 +78,7 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
    for(const key of micronutrientKeys){const values=foods.map(food=>scaled(food).micronutrients[key]);micronutrients[key]=values.some(value=>value===null)?null:values.reduce((sum,value)=>sum+n(value),0)}
    const existingMeal=records.find(item=>item.kind==='food'&&item.foodType==='meal-template'&&String(item.title||'').trim().toLowerCase()===mealName.toLowerCase())
    const fieldComplete=(key:'calories'|'protein'|'carbs'|'fat'|'fiber'|'sugar')=>foods.every(food=>scaled(food)[key]!==null)
-   const mealValues={title:mealName,serving:'1 meal',calories:fieldComplete('calories')?totals.calories:null,energySource:fieldComplete('calories')?'macro-derived':'unknown',protein:fieldComplete('protein')?totals.protein:null,carbs:fieldComplete('carbs')?totals.carbs:null,fat:fieldComplete('fat')?totals.fat:null,fiber:fieldComplete('fiber')?totals.fiber:null,sugar:fieldComplete('sugar')?totals.sugar:null,nutritionIncomplete:!['calories','protein','carbs','fat'].every(key=>fieldComplete(key as any)),micronutrients,ingredients,source:'gemini-estimate',estimated:true,confidence:'AI reviewed; verify portions',assumptions:foods.map(food=>food.assumptions).filter(Boolean).join(' · '),foodType:'meal-template',category:'Meal template',pinned:existingMeal?.pinned??true,active:true}
+   const mealValues={title:mealName,serving:'1 meal',calories:fieldComplete('calories')?totals.calories:null,energySource:fieldComplete('calories')?'macro-derived':'unknown',protein:fieldComplete('protein')?totals.protein:null,carbs:fieldComplete('carbs')?totals.carbs:null,fat:fieldComplete('fat')?totals.fat:null,fiber:fieldComplete('fiber')?totals.fiber:null,sugar:fieldComplete('sugar')?totals.sugar:null,nutritionIncomplete:!['calories','protein','carbs','fat','fiber','sugar'].every(key=>fieldComplete(key as any)),micronutrients,ingredients,source:'gemini-estimate',estimated:true,confidence:'AI reviewed; verify portions',assumptions:foods.map(food=>food.assumptions).filter(Boolean).join(' · '),foodType:'meal-template',category:'Meal template',pinned:existingMeal?.pinned??true,active:true}
    if(existingMeal)await updateRecord(existingMeal.id,mealValues)
    else await addRecord({kind:'food',...mealValues})
   }
