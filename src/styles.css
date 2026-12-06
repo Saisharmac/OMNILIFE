@@ -766,3 +766,47 @@ button{touch-action:manipulation}
   .task-lane{min-height:220px;padding:9px;border-radius:15px}
 }
 @media(min-width:651px){.task-board{grid-auto-columns:minmax(245px,1fr)}}
+
+
+/* OMNILIFE 6.0 daily review workspace. */
+.daily-review{display:grid;gap:13px}
+.review-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center;background:radial-gradient(ellipse at 90% 0%,rgba(84,164,220,.17),transparent 47%),linear-gradient(145deg,rgba(22,38,62,.98),rgba(10,19,33,.98))!important}
+.review-hero-copy h2{margin:8px 0;color:#f4f8ff;font-size:23px;letter-spacing:-.7px}
+.review-hero-copy p{max-width:620px;margin:0;color:#92a7c1;font-size:11px;line-height:1.6}
+.review-date{display:grid;grid-template-columns:auto auto;align-items:center;gap:6px 9px;padding:11px 12px;border:1px solid rgba(139,180,216,.18);border-radius:13px;color:#9ab1ca;background:rgba(4,13,25,.55);font-size:10px}
+.review-date input{grid-column:1/-1;min-height:36px;max-width:165px;padding:6px;border:1px solid rgba(139,180,216,.18);border-radius:8px;background:#091626;color:#eaf5ff;color-scheme:dark}
+.review-progress{grid-column:1/-1;display:grid;gap:7px}
+.review-progress>div:first-child{display:flex;justify-content:space-between;gap:12px;color:#d9e8f8;font-size:10px}
+.review-progress span{color:#7f97b4}
+.review-progress .progress{height:7px}
+.review-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.review-stat{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid rgba(144,175,214,.13);border-radius:14px;background:linear-gradient(145deg,rgba(17,29,48,.9),rgba(10,18,31,.95));color:#7fdef8}
+.review-stat b{display:block;color:#edf5ff;font-size:16px}
+.review-stat small{display:block;margin-top:3px;color:#8399b4;font-size:9px}
+.review-section>header{display:flex;align-items:center;gap:12px;margin-bottom:15px}
+.review-section>header h3{margin:0;color:#eff7ff;font-size:14px}
+.review-section>header p{margin:4px 0 0;color:#8198b4;font-size:10px}
+.review-section-icon{width:38px;height:38px;display:grid;place-items:center;border:1px solid rgba(104,214,245,.22);border-radius:12px;color:#84e6fb;background:rgba(42,145,174,.14)}
+.review-section-icon.evening{color:#b6a4ff;border-color:rgba(153,130,255,.22);background:rgba(104,87,184,.14)}
+.review-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.review-field{display:grid;gap:7px;color:#c4d3e7;font-size:10px;font-weight:700}
+.review-field textarea{width:100%;min-height:66px;resize:vertical;padding:10px 11px;border:1px solid rgba(139,171,209,.19);border-radius:11px;background:rgba(5,14,26,.76);color:#edf5ff;font:inherit;font-size:11px;font-weight:400;line-height:1.5}
+.review-field textarea:focus{outline:0;border-color:rgba(107,231,255,.55);box-shadow:0 0 0 3px rgba(107,231,255,.08)}
+.review-field textarea::placeholder{color:#687e99}
+.review-quick-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:13px}
+.review-quick-actions button{display:flex;align-items:center;gap:7px}
+.review-save-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 2px 12px}
+.review-save-row p{margin:0;color:#8196b0;font-size:10px}
+.review-save-row button{display:flex;align-items:center;gap:8px}
+@media(max-width:650px){
+ .review-hero{grid-template-columns:1fr;gap:13px}
+ .review-hero-copy h2{font-size:20px}
+ .review-date{max-width:220px}
+ .review-stats{gap:7px}
+ .review-stat{padding:10px 8px;gap:7px}
+ .review-stat b{font-size:14px}
+ .review-stat small{font-size:8px}
+ .review-fields{grid-template-columns:1fr;gap:10px}
+ .review-save-row{align-items:stretch;flex-direction:column}
+ .review-save-row button{justify-content:center;min-height:45px}
+}
