@@ -40,7 +40,7 @@ export const omniCapabilities: OmniCapability[] = [
 const stopWords = new Set(['the','and','for','with','from','into','that','this','what','how','can','you','my','me','please','show','tell','about','is','are','was','were','to','a','an','of','on','in','it','i'])
 
 function words(value: string): string[] {
-  return value.toLocaleLowerCase().normalize('NFKD').replace(/[^a-z0-9\\s-]/g,' ').split(/\\s+/).filter(word=>word.length>1&&!stopWords.has(word))
+  return value.toLocaleLowerCase().normalize('NFKD').replace(/[^a-z0-9\s-]/g,' ').split(/\s+/).filter(word=>word.length>1&&!stopWords.has(word))
 }
 
 export function rankOmniCapabilities(query: string, currentPage = 'jarvis', limit = 4): OmniCapability[] {
@@ -65,7 +65,7 @@ export function rankOmniCapabilities(query: string, currentPage = 'jarvis', limi
 export function describeOmniCapabilities(query = '', currentPage = 'jarvis'): string {
   const suggestions=rankOmniCapabilities(query,currentPage,4)
   if(!suggestions.length)return 'I could not match that to a verified local command. I can still explain the app or use the optional Gemini reasoning mode when you choose it.'
-  return 'I can help with '+suggestions.map(item=>item.label.toLowerCase()).join(', ')+'. Try: '+suggestions.slice(0,3).map(item=>'“'+item.example+'”').join(' · ')
+  return 'I can help with '+suggestions.map(item=>item.label).join(', ')+'. Try: '+suggestions.slice(0,3).map(item=>'“'+item.example+'”').join(' · ')
 }
 
 export function buildOmniGeminiPrompt(input: OmniPromptInput): string {
@@ -88,11 +88,11 @@ export function buildOmniGeminiPrompt(input: OmniPromptInput): string {
     'USER-APPROVED LOCAL CONTEXT: '+context,
     'OPTIONAL RECENT CONVERSATION (included only when the user enabled it): '+JSON.stringify(conversation),
     'CURRENT USER MESSAGE: '+input.userMessage
-  ].join('\\n\\n')
+  ].join('\n\n')
 }
 
 export function parseOmniGeminiResponse(raw: string): { reply: string; proposedTasks: unknown[] } {
-  const cleaned=raw.trim().replace(/^\x60{3}(?:json)?\\s*/i,'').replace(/\\s*\x60{3}$/,'')
+  const cleaned=raw.trim().replace(/^\x60{3}(?:json)?\s*/i,'').replace(/\s*\x60{3}$/,'')
   try{
     const parsed=JSON.parse(cleaned)
     return {
