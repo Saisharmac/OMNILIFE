@@ -276,7 +276,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     if(financeCapture.status==='ready'){
       setFinanceDraft(financeCapture.draft)
       const draft=financeCapture.draft
-      const response='I prepared a '+draft.transactionType.toLowerCase()+' proposal for '+draft.title+' · '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(draft.amount)+'. '+(draft.transactionType==='Transfer'?'From '+draft.accountName+' to '+draft.toAccountName+'.':'Account: '+draft.accountName+'.')+' Category: '+draft.category+'. Date: '+draft.date+'. Review the details and explicitly confirm before I write the local Finance record.'
+      const response='I prepared '+(draft.transactionType==='Transfer'?'a ':'an ')+draft.transactionType.toLowerCase()+' proposal for '+draft.title+' · '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(draft.amount)+'. '+(draft.transactionType==='Transfer'?'From '+draft.accountName+' to '+draft.toAccountName+'.':'Account: '+draft.accountName+'.')+' Category: '+draft.category+'. Date: '+draft.date+'. Review the details and explicitly confirm before I write the local Finance record.'
       await persistMessage('jarvis',response);say(response);return
     }
     if(financeCapture.status==='missing'){
