@@ -31,7 +31,7 @@ export function isConcreteTask(task: TaskLike): boolean {
 /** The day the user intends to work on the task; fall back to its deadline if unscheduled. */
 export function taskScheduledDate(task: TaskLike): string {
   const start = String(task.start || '')
-  return (start.includes('T') ? start.slice(0, 10) : '') || String(task.date || '').slice(0, 10)
+  return (start.includes('T') ? start.slice(0, 10) : '') || String(task.date || task.end || '').slice(0, 10)
 }
 
 /** Only the explicit Due date field is a deadline. A scheduled start is not overdue by itself. */
