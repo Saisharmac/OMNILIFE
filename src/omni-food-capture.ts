@@ -15,25 +15,25 @@ function singularWord(word:string):string {
   return word
 }
 
-const norm=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\\s+/).filter(Boolean).map(singularWord).join(' ')
+const norm=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean).map(singularWord).join(' ')
 
 function isSingleCountableServing(serving:string,foodQuery:string):boolean {
-  const match=serving.toLowerCase().replace(/,/g,' ').replace(/\\s+/g,' ').trim().match(/^(\\d+(?:\\.\\d+)?)\\s+(.+)$/)
+  const match=serving.toLowerCase().replace(/,/g,' ').replace(/\s+/g,' ').trim().match(/^(\d+(?:\.\d+)?)\s+(.+)$/)
   if(!match || Number(match[1])!==1) return false
-  let description=match[2].replace(/\\([^)]*\\)/g,' ').replace(/\\s+/g,' ').trim()
-  if(/^(?:piece|pieces|pc|pcs|unit|units)\\b/.test(description)) return true
-  description=description.replace(/^(?:small|medium|large|whole)\\s+/,'')
+  let description=match[2].replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim()
+  if(/^(?:piece|pieces|pc|pcs|unit|units)\b/.test(description)) return true
+  description=description.replace(/^(?:small|medium|large|whole)\s+/,'')
   const normalizedDescription=norm(description)
   return normalizedDescription===foodQuery || normalizedDescription.startsWith(foodQuery+' ')
 }
 
 export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture {
-  const match=text.trim().match(/^(?:i\\s+(?:ate|had|consumed)|ate|had|log|record|add)\\s+(?:(\\d+(?:\\.\\d+)?)\\s+)?(?:of\\s+)?(.+?)[.!?]*$/i)
+  const match=text.trim().match(/^(?:i\s+(?:ate|had|consumed)|ate|had|log|record|add)\s+(?:(\d+(?:\.\d+)?)\s+)?(?:of\s+)?(.+?)[.!?]*$/i)
   if(!match) return {status:'not-found'}
 
   const rawQuery=match[2].trim()
-  const article=/^(?:a|an|one)\\s+/i.test(rawQuery)
-  const query=norm(rawQuery.replace(/^(?:a|an|one)\\s+/i,''))
+  const article=/^(?:a|an|one)\s+/i.test(rawQuery)
+  const query=norm(rawQuery.replace(/^(?:a|an|one)\s+/i,''))
   const quantity=match[1]?Number(match[1]):1
   if(!Number.isFinite(quantity)||quantity<=0||quantity>100||!query) return {status:'not-found'}
 
@@ -45,7 +45,7 @@ export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture
   if(!found.length) return {status:'not-found'}
   if(found.length>1) return {status:'ambiguous',matches:found.map(record=>record.title)}
 
-  const lastWord=rawQuery.toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim().split(/\\s+/).pop()||''
+  const lastWord=rawQuery.toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim().split(/\s+/).pop()||''
   if(!match[1]&&!article&&singularWord(lastWord)!==lastWord) {
     return {status:'quantity-ambiguous',foodName:found[0].title}
   }
