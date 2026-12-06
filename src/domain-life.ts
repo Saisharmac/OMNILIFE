@@ -34,13 +34,15 @@ export function nutritionTotals(entries: PlainRecord[]): NutritionTotals {
         : ['l', 'litre', 'litres', 'liter', 'liters'].includes(unit) ? quantity * 4 : quantity
       return total
     }
-    if (entry.nutritionIncomplete === true || entry.calories == null || entry.protein == null || entry.carbs == null || entry.fat == null) total.incompleteEntries += 1
-    total.calories += numeric(entry.calories)
-    total.protein += numeric(entry.protein)
-    total.carbs += numeric(entry.carbs)
-    total.fat += numeric(entry.fat)
-    total.fiber += numeric(entry.fiber)
-    total.sugar += numeric(entry.sugar)
+    const validNutrient = (value: unknown) => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0
+    if (entry.nutritionIncomplete === true || !validNutrient(entry.calories) || !validNutrient(entry.protein) || !validNutrient(entry.carbs) || !validNutrient(entry.fat)) total.incompleteEntries += 1
+    const safeNutrient = (value: unknown) => validNutrient(value) ? Number(value) : 0
+    total.calories += safeNutrient(entry.calories)
+    total.protein += safeNutrient(entry.protein)
+    total.carbs += safeNutrient(entry.carbs)
+    total.fat += safeNutrient(entry.fat)
+    total.fiber += safeNutrient(entry.fiber)
+    total.sugar += safeNutrient(entry.sugar)
     return total
   }, { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, waterGlasses: 0, incompleteEntries: 0 })
 }
