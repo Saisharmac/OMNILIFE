@@ -3,6 +3,21 @@ import {resolveFoodCapture} from './omni-food-capture'
 import type {RecordBase} from './db'
 const food=(title:string,serving:string):RecordBase=>({id:title,kind:'food',title,serving,calories:105,protein:1.3,carbs:27,fat:.4,fiber:2.6,sugar:14.4,createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'})
 describe('OMNI food capture',()=>{
+ it('creates a standard medium-banana proposal when the food catalogue is empty',()=>{
+  const r=resolveFoodCapture([],'I ate 1 banana')
+  expect(r.status).toBe('ready')
+  if(r.status==='ready')expect(r).toMatchObject({source:'usda-reference',quantity:1,unit:'pieces',food:{title:'Banana',serving:'1 medium banana (118 g)'},macros:{calories:105,protein:1.3,carbs:27,fat:.4,fiber:3.1,sugar:14.4}})
+ })
+ it('supports number words for common food quantities',()=>{
+  const r=resolveFoodCapture([],'I ate two bananas')
+  expect(r.status).toBe('ready')
+  if(r.status==='ready')expect(r).toMatchObject({source:'usda-reference',quantity:2,macros:{calories:210,protein:2.6,carbs:54,fat:.8,fiber:6.2,sugar:28.8}})
+ })
+ it('keeps a saved catalogue banana ahead of the default reference',()=>{
+  const r=resolveFoodCapture([food('Banana','1 medium banana')],'I ate 1 banana')
+  expect(r.status).toBe('ready')
+  if(r.status==='ready')expect(r.source).toBe('catalogue')
+ })
  it('scales saved banana nutrition values',()=>{const r=resolveFoodCapture([food('Banana','1 medium banana')],'I ate 2 bananas');expect(r.status).toBe('ready');if(r.status==='ready')expect(r.macros).toMatchObject({calories:210,protein:2.6,carbs:54,fat:.8})})
  it('treats a singular unquantified food as one saved serving',()=>{const r=resolveFoodCapture([food('Banana','1 medium banana')],'I ate banana');expect(r.status).toBe('ready');if(r.status==='ready'){expect(r.quantity).toBe(1);expect(r.macros.calories).toBe(105)}})
  it('asks for quantity when an unquantified plural is used',()=>expect(resolveFoodCapture([food('Banana','1 medium banana')],'I ate bananas')).toEqual({status:'quantity-ambiguous',foodName:'Banana'}))
