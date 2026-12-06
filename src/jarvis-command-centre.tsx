@@ -248,12 +248,12 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response=taken.length?'Today you logged '+taken.length+' dose event(s): '+names.join(', ')+'.':'No supplements are logged today yet.'
       await persistMessage('jarvis',response);say(response);return
     }
-    if(/^(?:please\\s+)?(?:log|record)\\s+(?:a\\s+)?(?:workout|exercise|training)\\b/i.test(lower)){
-      const rawDetails=text.replace(/^(?:please\\s+)?(?:log|record)\\s+(?:a\\s+)?(?:workout|exercise|training)\\s*/i,'')
-      const sets=Number(rawDetails.match(/(\\d+)\\s*sets?/i)?.[1]||0),reps=Number(rawDetails.match(/(\\d+)\\s*reps?/i)?.[1]||0),weight=Number(rawDetails.match(/([\\d.]+)\\s*kg/i)?.[1]||0),rpe=Number(rawDetails.match(/rpe\\s*(\\d+)/i)?.[1]||7)
-      const durationMatch=rawDetails.match(/(\\d+)\\s*(?:minutes?|mins?|hours?|hrs?)/i)
+    if(/^(?:please\s+)?(?:log|record)\s+(?:a\s+)?(?:workout|exercise|training)\b/i.test(lower)){
+      const rawDetails=text.replace(/^(?:please\s+)?(?:log|record)\s+(?:a\s+)?(?:workout|exercise|training)\s*/i,'')
+      const sets=Number(rawDetails.match(/(\d+)\s*sets?/i)?.[1]||0),reps=Number(rawDetails.match(/(\d+)\s*reps?/i)?.[1]||0),weight=Number(rawDetails.match(/([\d.]+)\s*kg/i)?.[1]||0),rpe=Number(rawDetails.match(/rpe\s*(\d+)/i)?.[1]||7)
+      const durationMatch=rawDetails.match(/(\d+)\s*(?:minutes?|mins?|hours?|hrs?)/i)
       const durationMinutes=durationMatch?Number(durationMatch[1])*(/hours?|hrs?/i.test(durationMatch[0])?60:1):30
-      let exercise=rawDetails.replace(/\\b\\d+\\s*sets?\\b/ig,'').replace(/\\b\\d+\\s*reps?\\b/ig,'').replace(/\\b[\\d.]+\\s*kg\\b/ig,'').replace(/\\brpe\\s*\\d+\\b/ig,'').replace(/\\b\\d+\\s*(?:minutes?|mins?|hours?|hrs?)\\b/ig,'').replace(/[,;:]/g,' ').trim()
+      let exercise=rawDetails.replace(/\b\d+\s*sets?\b/ig,'').replace(/\b\d+\s*reps?\b/ig,'').replace(/\b[\d.]+\s*kg\b/ig,'').replace(/\brpe\s*\d+\b/ig,'').replace(/\b\d+\s*(?:minutes?|mins?|hours?|hrs?)\b/ig,'').replace(/[,;:]/g,' ').trim()
       exercise=clean(exercise)||'Workout session'
       const type=/run|walk|cycle|swim|row|elliptical|jog/i.test(exercise)?'Cardio':'Resistance'
       const groups=/squat|leg press|lunge/i.test(exercise)?['Quads','Glutes']: /bench|push.?up|chest press/i.test(exercise)?['Chest','Triceps']: /deadlift|row|pull.?up/i.test(exercise)?['Back','Posterior chain']:[]
@@ -261,19 +261,19 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response='I prepared a workout log for '+exercise+'. Review the detected sets, reps, load, effort and duration, then approve to save it locally.'
       await persistMessage('jarvis',response);say(response);return
     }
-    if(/^(?:please\\s+)?(?:log|record|take)\\s+(?:my\\s+)?(?:supplement\\s+)?/i.test(lower)){
-      const query=lower.replace(/^(?:please\\s+)?(?:log|record|take)\\s+(?:my\\s+)?(?:supplement\\s+)?/i,'').trim()
+    if(/^(?:please\s+)?(?:log|record|take)\s+(?:my\s+)?(?:supplement\s+)?/i.test(lower)){
+      const query=lower.replace(/^(?:please\s+)?(?:log|record|take)\s+(?:my\s+)?(?:supplement\s+)?/i,'').trim()
       const definitions=records.filter(r=>r.kind==='setting'&&r.title==='supplement-definition'&&r.value?.active!==false)
-      const found=definitions.find(r=>query.includes(String(r.value?.name||'').toLowerCase())||String(r.value?.name||'').toLowerCase().split(/\\s+/).some((w:string)=>w.length>3&&query.includes(w)))
+      const found=definitions.find(r=>query.includes(String(r.value?.name||'').toLowerCase())||String(r.value?.name||'').toLowerCase().split(/\s+/).some((w:string)=>w.length>3&&query.includes(w)))
       if(found){
-        const doseMatch=query.match(/([\\d.]+)\\s*(g|mg|mcg|tablet|capsule|scoop)/i)
+        const doseMatch=query.match(/([\d.]+)\s*(g|mg|mcg|tablet|capsule|scoop)/i)
         setNutritionDraft({kind:'supplement',supplementId:found.id,name:String(found.value.name),dose:doseMatch?Number(doseMatch[1]):Number(found.value.dose||1),unit:doseMatch?doseMatch[2]:String(found.value.unit||'serving')})
         const response='I found '+found.value.name+' in your local supplement library. Review the dose and approve the log; zero calories will not block it.'
         await persistMessage('jarvis',response);say(response);return
       }
       if(query){onNavigate('nutrition');const response='I could not find that supplement in your local library. Open Nutrition, add it under Supplements, then say “log '+query+'”.';await persistMessage('jarvis',response);say(response);return}
     }
-    if(/\\b(?:i\\s+)?(?:studied|read|worked|exercised|trained|walked|ran|slept|practised|practiced)\\b/i.test(text)){
+    if(/\b(?:i\s+)?(?:studied|read|worked|exercised|trained|walked|ran|slept|practised|practiced)\b/i.test(text)){
       const parsed=parseJournalIntent(text,today)
       if(parsed){setJournalDraft(parsed);const response='I prepared a journal entry for '+parsed.title+' ('+parsed.durationMinutes+' minutes, '+parsed.category+'). Review and approve it to save. I will not invent a start or end time.';await persistMessage('jarvis',response);say(response);return}
     }
