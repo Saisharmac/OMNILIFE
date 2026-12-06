@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto'
 import {afterEach,beforeEach,describe,expect,it} from 'vitest'
 import {allRecords,db} from './db'
 import {executeFinanceAction} from './omni-finance-action'
+import {parseFinanceIntent} from './omni-finance-intent'
 import type {FinanceTransactionDraft} from './omni-finance-intent'
 
 const draft=(overrides:Partial<FinanceTransactionDraft>={}):FinanceTransactionDraft=>({
@@ -48,6 +49,21 @@ describe('OMNI finance action registry integration',()=>{
     expect(result.ok).toBe(true)
     expect(await allRecords('transaction')).toHaveLength(1)
     expect((await allRecords('transaction'))[0]).toMatchObject({transactionType:'Transfer',title:'Account transfer',accountId:'account-hdfc',toAccountId:'account-sbi'})
+  })
+  it('persists a parsed UPI Indus Bank expense with payment method',async()=>{
+    const now=new Date().toISOString()
+    await db.records.add({id:'account-indus',kind:'account',title:'Indus Bank',createdAt:now,updatedAt:now})
+    const sourceText='I spent 10rs on food from UPI Indus Bank'
+    const parsed=parseFinanceIntent(await allRecords(),sourceText,'2026-12-06')
+    expect(parsed.status).toBe('ready')
+    if(parsed.status!=='ready')return
+    const result=await executeFinanceAction(parsed.draft,true)
+    expect(result.ok).toBe(true)
+    expect(await allRecords('transaction')).toHaveLength(1)
+    expect((await allRecords('transaction'))[0]).toMatchObject({
+      transactionType:'Expense',title:'Food',amount:10,amountMinor:1000,
+      accountId:'account-indus',account:'Indus Bank',paymentMethod:'UPI',category:'Food'
+    })
   })
   it('refuses a stale or renamed source account',async()=>{
     await db.records.update('account-hdfc',{title:'Renamed account'})
