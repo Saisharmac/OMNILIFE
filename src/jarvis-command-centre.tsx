@@ -684,7 +684,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
             source:'jarvis-approved'
           }})
           recordId=saved.id
-          if(energy.calories!==null)await addRecord({kind:'foodEntry',title:nutritionDraft.name,foodId:nutritionDraft.supplementId,sourceFoodId:nutritionDraft.supplementId,meal:'Supplement',quantity:1,unit:nutritionDraft.unit,date:today,calories:energy.calories,energySource:energy.source,protein:Number(nutrition.protein)||0,carbs:Number(nutrition.carbs)||0,fat:Number(nutrition.fat)||0,foodType:'supplement',supplementId:nutritionDraft.supplementId,nutritionSource:energy.source==='label'?'supplement-label':'macro-derived'})
+          if(energy.calories!==null)await addRecord({kind:'foodEntry',title:nutritionDraft.name,foodId:nutritionDraft.supplementId,sourceFoodId:nutritionDraft.supplementId,meal:'Supplement',quantity:1,unit:nutritionDraft.unit,date:today,calories:energy.calories,energySource:energy.source,protein:Number(nutrition.protein)||0,carbs:Number(nutrition.carbs)||0,fat:Number(nutrition.fat)||0,foodType:'supplement',supplementId:nutritionDraft.supplementId,nutritionIncomplete:nutrition.protein==null||nutrition.carbs==null||nutrition.fat==null,nutritionSource:energy.source==='label'?'supplement-label':'macro-derived'})
         }else if(nutritionDraft.kind==='workout'){
           const saved=await addRecord({kind:'setting',title:'training-session',date:today,value:{
             trainingType:nutritionDraft.trainingType,exercise:nutritionDraft.exercise,
