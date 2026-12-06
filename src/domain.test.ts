@@ -76,7 +76,7 @@ describe('finance calculations', () => {
 
 describe('tasks, calendar and time', () => {
   it('does not count cancelled tasks in completion percentages', () => {
-    expect(taskProgress([{ status: 'Completed' }, { status: 'In progress' }, { status: 'Cancelled' }]))
+    expect(taskProgress([{ status: 'Completed' }, { status: 'In progress' }, { status: 'Cancelled' }, { status: 'Completed', recurrence: 'Weekly' }]))
       .toEqual({ completed: 1, total: 2, percent: 50 })
   })
 
