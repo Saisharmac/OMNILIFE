@@ -49,7 +49,9 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   return items
  },[summary])
  async function generate(){
-  const aiConfig=localSetting(records,'nutrition-ai-key')?.value||{}\n  const key=String(aiConfig.key||'').trim()\n  const model=String(aiConfig.model||'gemini-2.5-flash')
+  const aiConfig=localSetting(records,'nutrition-ai-key')?.value||{}
+  const key=String(aiConfig.key||'').trim()
+  const model=String(aiConfig.model||'gemini-2.5-flash')
   if(!key){setError('Add your Gemini API key in Nutrition → Food Intelligence Studio first.');return}
   if(!consent){setError('Approve sending the aggregated segment summary to Gemini first.');return}
   setBusy(true);setError('');setAiText('')
