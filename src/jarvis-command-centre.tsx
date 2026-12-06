@@ -79,7 +79,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const todayMeals=records.filter(r=>r.kind==='foodEntry'&&r.date===today)
   const todayCalories=todayMeals.reduce((s,r)=>s+Number(r.calories||0),0)
   const todayProtein=todayMeals.reduce((s,r)=>s+Number(r.protein||0),0)
-  const todaySupplements=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-log-')&&r.date===today&&r.value?.completed)
+  const todaySupplements=records.filter(r=>r.kind==='setting'&&(String(r.title||'').startsWith('supplement-log-')||String(r.title||'').startsWith('supplement-dose-'))&&r.date===today&&r.value?.completed)
   const supplementDefinitions=records.filter(r=>r.kind==='setting'&&r.title==='supplement-definition'&&r.value?.active!==false)
   const todayTraining=records.filter(r=>r.kind==='setting'&&r.title==='training-session'&&r.date===today)
   const todayCarbs=todayMeals.reduce((s,r)=>s+Number(r.carbs||0),0)
@@ -248,8 +248,9 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       await persistMessage('jarvis',response);say(response);return
     }
     if(/^(?:what supplements|supplements logged|what have i taken)/i.test(lower)){
-      const taken=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-log-')&&r.date===today&&r.value?.completed)
-      const response=taken.length?'Today you logged '+taken.map(x=>String(x.value?.name||'supplement')).join(', ')+'.':'No supplements are logged today yet.'
+      const taken=records.filter(r=>r.kind==='setting'&&(String(r.title||'').startsWith('supplement-log-')||String(r.title||'').startsWith('supplement-dose-'))&&r.date===today&&r.value?.completed)
+      const names=[...new Set(taken.map(x=>String(x.value?.name||'supplement')))]
+      const response=taken.length?'Today you logged '+taken.length+' dose event(s): '+names.join(', ')+'.':'No supplements are logged today yet.'
       await persistMessage('jarvis',response);say(response);return
     }
     if(/^(?:please\\s+)?(?:log|record)\\s+(?:a\\s+)?(?:workout|exercise|training)\\b/i.test(lower)){
@@ -371,10 +372,11 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     if(!nutritionDraft)return
     let recordId=''
     if(nutritionDraft.kind==='supplement'){
-      const title=`supplement-log-${today}-${nutritionDraft.supplementId}`
-      const existing=records.find(r=>r.kind==='setting'&&r.title===title)
-      if(existing){onNotice('This supplement already has a log entry today.');setNutritionDraft(null);return}
-      const saved=await addRecord({kind:'setting',title,date:today,value:{supplementId:nutritionDraft.supplementId,name:nutritionDraft.name,dose:nutritionDraft.dose,unit:nutritionDraft.unit,completed:true,zeroCalorie:true,calories:0,loggedAt:new Date().toISOString(),source:'jarvis-approved'}})
+      const now=new Date()
+      const recent=records.some(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-dose-')&&r.value?.supplementId===nutritionDraft.supplementId&&Date.now()-new Date(r.value?.loggedAt||r.createdAt).getTime()<60000)
+      if(recent){onNotice('A dose for this supplement was just logged.');setNutritionDraft(null);return}
+      const title=\`supplement-dose-\${today}-\${nutritionDraft.supplementId}-\${now.getTime()}\`
+      const saved=await addRecord({kind:'setting',title,date:today,value:{supplementId:nutritionDraft.supplementId,name:nutritionDraft.name,dose:nutritionDraft.dose,unit:nutritionDraft.unit,completed:true,zeroCalorie:true,calories:0,loggedAt:now.toISOString(),timeOfDay:\`\${String(now.getHours()).padStart(2,'0')}:\${String(now.getMinutes()).padStart(2,'0')}\`,source:'jarvis-approved'}})
       recordId=saved.id
     }else{
       const saved=await addRecord({kind:'setting',title:'training-session',date:today,value:{trainingType:nutritionDraft.trainingType,exercise:nutritionDraft.exercise,muscleGroups:nutritionDraft.muscleGroups,sets:nutritionDraft.sets,reps:nutritionDraft.reps,weightKg:nutritionDraft.weightKg,rpe:nutritionDraft.rpe,durationMinutes:nutritionDraft.durationMinutes,intensity:nutritionDraft.rpe>=9?'Very hard':nutritionDraft.rpe>=7?'Hard':'Moderate',loggedAt:new Date().toISOString(),source:'jarvis-approved'}})
