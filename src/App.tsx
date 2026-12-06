@@ -71,7 +71,7 @@ function App(){const[page,setPage]=useState<Page>('home');const[records,setRecor
   try{
    const payload=await exportAll();const createdAt=new Date().toISOString();
    await db.backups.add({id:crypto.randomUUID(),scheduledFor:'',createdAt,payload:{...payload,backupType:'pre-organize',exportedAt:createdAt}});
-   const repaired=applyRepairProposals(fresh,report.proposals).map(record=>({...record,updatedAt:new Date().toISOString()}));
+   const repaired=applyRepairProposals(fresh,report.proposals).filter(record=>report.proposals.some(proposal=>proposal.id===record.id)).map(record=>({...record,updatedAt:new Date().toISOString()}));
    await db.transaction('rw',db.records,async()=>{await db.records.bulkPut(repaired)});
    await refresh();setOrganizerOpen(false);setNotice(report.proposals.length+' records safely reorganized. A pre-change snapshot is available for rollback.');
   }catch(error:any){setNotice(error?.message||'Could not reorganize records. Your existing records were not intentionally deleted.')}
