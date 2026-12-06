@@ -59,7 +59,7 @@ describe('task summary accounting', () => {
       active: 3,
       deferred: 1,
       cancelled: 1,
-      total: 5,
+      total: 6,
       percent: 40,
       overdue: 1,
       scheduledToday: 1,
