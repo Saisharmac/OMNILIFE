@@ -20,6 +20,7 @@ const COMMANDS: PaletteCommand[] = [
   { id: 'settings', title: 'Open Settings', description: 'Preferences, privacy and backups', terms: 'configuration backup preferences', group: 'Navigate', action: 'navigate', page: 'settings' },
   { id: 'more', title: 'Open More', description: 'Additional workspace tools', terms: 'workspace modules', group: 'Navigate', action: 'navigate', page: 'more' },
   { id: 'review', title: 'Open Daily Review', description: 'Plan the day and reflect on progress', terms: 'morning planning evening shutdown reflection ritual', group: 'Navigate', action: 'navigate', page: 'review' },
+  { id: 'habits', title: 'Open Habit Tracker', description: 'Check in on daily habits and streaks', terms: 'routine consistency discipline daily check in', group: 'Navigate', action: 'navigate', page: 'habits' },
   { id: 'new-task', title: 'Create task', description: 'Add a task to your local task list', terms: 'new add todo reminder action item', group: 'Create', action: 'create', kind: 'task' },
   { id: 'new-expense', title: 'Log expense', description: 'Record an expense (₹)', terms: 'spend payment bill transaction money', group: 'Create', action: 'create', kind: 'transaction' },
   { id: 'new-event', title: 'Add event', description: 'Schedule an event in Plan', terms: 'appointment meeting calendar', group: 'Create', action: 'create', kind: 'event' },
