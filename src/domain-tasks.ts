@@ -63,6 +63,7 @@ export interface TaskSummary {
   recurringSchedules: number
   upcoming: number
   progressDenominator: number
+  progressCompleted: number
 }
 
 export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
@@ -100,5 +101,6 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
     recurringSchedules: schedules.length,
     upcoming,
     progressDenominator,
+    progressCompleted,
   }
 }
