@@ -11,14 +11,24 @@ describe('IndexedDB records and backup merge', () => {
     db.close()
   })
 
-  it('writes, reads and exports records with schema version 3', async () => {
+  it('writes, reads and exports records with schema version 4', async () => {
     await addRecord({ kind: 'task', title: 'Test task', date: '2026-12-06' })
     const rows = await allRecords()
     const backup = await exportAll()
     expect(rows).toHaveLength(1)
     expect(rows[0].title).toBe('Test task')
-    expect(backup.schemaVersion).toBe(3)
+    expect(backup.schemaVersion).toBe(4)
     expect(backup.records[0].id).toBe(rows[0].id)
+  })
+
+  it('saves and restores dedicated note records with their full content', async () => {
+    const note = await addRecord({ kind: 'note', title: 'Sunday planning', content: 'Every Sunday\\n11:00–12:00 planning block', tags: 'weekly, planning' })
+    const backup = await exportAll()
+    expect(note.kind).toBe('note')
+    expect(backup.records.find((record:any) => record.id === note.id)).toMatchObject({ title: 'Sunday planning', content: 'Every Sunday\\n11:00–12:00 planning block' })
+    await importAll({ app: 'OMNILIFE', schemaVersion: 4, records: [] }, 'replace')
+    await importAll(backup, 'merge')
+    expect((await db.records.get(note.id))?.content).toContain('11:00–12:00')
   })
 
   it('merges only new IDs and never overwrites existing local records', async () => {
