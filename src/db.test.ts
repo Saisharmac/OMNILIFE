@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { db, addRecord, allRecords, exportAll, importAll } from './db'
+import { db, addRecord, allRecords, exportAll, importAll, sanitizeStoredBackups } from './db'
 
 describe('IndexedDB records and backup merge', () => {
   beforeEach(async () => {
@@ -46,6 +46,24 @@ describe('IndexedDB records and backup merge', () => {
     expect(JSON.stringify(backup)).not.toContain('secret-gemini-key')
     expect(backup.excludedSensitiveSettings).toBe(1)
     expect(backup.records.some((record:any) => record.title === 'jarvis-preferences')).toBe(true)
+  })
+
+  it('scrubs credentials from legacy internal snapshots', async () => {
+    const time = new Date().toISOString()
+    await db.backups.add({
+      id: 'legacy-snapshot',
+      scheduledFor: '',
+      createdAt: time,
+      payload: { app: 'OMNILIFE', records: [
+        { id: 'legacy-secret', kind: 'setting', title: 'nutrition-ai-key', value: { key: 'old-snapshot-secret' }, createdAt: time, updatedAt: time },
+        { id: 'ordinary', kind: 'setting', title: 'jarvis-preferences', value: { voiceLanguage: 'en-IN' }, createdAt: time, updatedAt: time },
+      ] },
+    })
+    expect(await sanitizeStoredBackups()).toBe(1)
+    const saved = await db.backups.get('legacy-snapshot')
+    expect(JSON.stringify(saved?.payload)).not.toContain('old-snapshot-secret')
+    expect(saved?.payload.records).toHaveLength(1)
+    expect(saved?.payload.records[0].id).toBe('ordinary')
   })
 
   it('preserves the current device API key when restoring a backup', async () => {
