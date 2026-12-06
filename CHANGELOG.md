@@ -1,3 +1,12 @@
+## 42.0.1 — Natural-language food and Finance command repair
+- Prioritizes deterministic local Nutrition and Finance capture before the assistant's generic conversation fallback, so recognized logging phrases cannot silently fall through as unsupported commands.
+- Allows a plain `I ate 1 banana` command even when the personal food catalogue is empty by preparing a clearly labelled standard medium-banana reference (118 g) using USDA FoodData Central FDC 173944 values. Saved catalogue items still take precedence.
+- After confirmation, creates the local reference food catalogue item, matching foodEntry with scaled macros, and action-audit receipt atomically; verifies the saved records before reporting success.
+- Supports numeric and common word quantities for these food commands; keeps explicit quantity clarification for ambiguous plural phrases.
+- Parses `I spent 10rs on food from UPI Indus Bank`, separates UPI as payment method from the source account, matches shorthand bank names only when they resolve to one saved account, and asks for disambiguation when multiple accounts match.
+- Persists payment method on the Finance transaction and audit. Financial writes still require review and explicit confirmation through the existing Finance action registry.
+- Updated app version to 42.0.1 and service-worker cache to v55. No IndexedDB schema migration.
+
 ## 42.0.0 — User-approved local aliases
 - Added proposal and explicit approval flow for Finance account and Nutrition food aliases; aliases resolve only to exact existing records in their own module.
 - Finance uses exact saved account titles before approved aliases; Nutrition uses exact catalogue food titles before approved aliases and still validates countable serving and complete nutrition values.
