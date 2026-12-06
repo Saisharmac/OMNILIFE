@@ -1,3 +1,10 @@
+## 42.3.0 — Canonical cosmic OMNILIFE brand rollout
+- Integrated the verified 1254×1254 `Cosmic Meditation and Ascension.png` artwork as the single canonical brand source; optimized derivatives now power the launcher icon, maskable Android icon, browser favicon, boot/loading mark, sidebar brand and OMNI assistant avatar.
+- Replaced the geometric monogram in the app shell and boot screen with the canonical artwork while retaining readable wordmark text and dark cosmic surfaces.
+- Updated the PWA manifest to distinguish standard `any` icons from the dedicated `maskable` Android launcher icon.
+- Added the new brand assets to the service-worker core precache and incremented cache to v57 so installed PWAs retrieve the updated identity.
+- No IndexedDB schema migration. Updated app version to 42.3.0. Physical Android launcher and installed-PWA visual QA remains a separate device check.
+
 ## 42.2.0 — Immediate verified food logging with undo
 - Natural-language food statements with a unique local catalogue match, one verified countable serving basis and complete nutrition values now save immediately to Nutrition; no second approval tap is required for this reversible add.
 - Ambiguous matches, missing foods, plural statements without quantity, non-countable servings and incomplete nutrient values continue to ask or stop without writing.
