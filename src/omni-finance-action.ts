@@ -11,7 +11,7 @@ function registerFinanceTransactionAction():void {
     description:'Create a verified local income, expense or internal account-transfer record.',
     confirmation:'explicit',
     fields:[
-      {key:'transactionType',label:'Transaction type',required:true,validate:value=>['Income','Expense','Transfer'].includes(String(value))?null:'Choose Income, Expense or Transfer.'},
+      {key:'transactionType',label:'Transaction type',required:true,validate:value=>['Income','Expense','Transfer'].includes(String(value))?null:'Choose Income, Expense or Transfer.'},\n      {key:'title',label:'Transaction description',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Enter a transaction description.'},
       {key:'amount',label:'Amount',required:true,validate:value=>Number.isFinite(Number(value))&&Number(value)>0?null:'Enter an amount greater than zero.'},
       {key:'amountMinor',label:'Amount in paise',required:true,validate:value=>Number.isSafeInteger(Number(value))&&Number(value)>0?null:'The amount is not a valid paise value.'},
       {key:'accountId',label:'Source account',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a saved source account.'},
@@ -23,7 +23,7 @@ function registerFinanceTransactionAction():void {
     ],
     execute:async(input,context):Promise<OmniActionResult>=>{
       const transactionType=String(input.transactionType) as 'Income'|'Expense'|'Transfer'
-      const amount=Number(input.amount)
+      const title=String(input.title)\n      const amount=Number(input.amount)
       const amountMinor=Number(input.amountMinor)
       const accountId=String(input.accountId)
       const destinationId=String(input.toAccountId||'')
@@ -54,7 +54,7 @@ function registerFinanceTransactionAction():void {
           const note='Captured by OMNI from: '+sourceText
           const saved=await addRecord({
             kind:'transaction',
-            title:transactionType==='Transfer'?'Transfer':transactionType==='Income'?'Income':'Expense',
+            title,
             transactionType,
             amount,amountMinor,
             accountId:source.id,account:source.title,
@@ -66,7 +66,7 @@ function registerFinanceTransactionAction():void {
           recordId=saved.id
           const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date,value:{
             operation:'finance_transaction_create',actionType:transactionType,recordId,
-            amountMinor,accountId:source.id,toAccountId:destination?.id||null,
+            title,amountMinor,accountId:source.id,toAccountId:destination?.id||null,
             sourceText,initiatedAt:context.initiatedAt,approvedAt:new Date().toISOString(),
             idempotencyKey:context.idempotencyKey,confirmed:context.confirmed,handler:'finance.transaction.create'
           }})
