@@ -11,7 +11,8 @@ function registerFinanceTransactionAction():void {
     description:'Create a verified local income, expense or internal account-transfer record.',
     confirmation:'explicit',
     fields:[
-      {key:'transactionType',label:'Transaction type',required:true,validate:value=>['Income','Expense','Transfer'].includes(String(value))?null:'Choose Income, Expense or Transfer.'},\n      {key:'title',label:'Transaction description',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Enter a transaction description.'},
+      {key:'transactionType',label:'Transaction type',required:true,validate:value=>['Income','Expense','Transfer'].includes(String(value))?null:'Choose Income, Expense or Transfer.'},
+      {key:'title',label:'Transaction description',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Enter a transaction description.'},
       {key:'amount',label:'Amount',required:true,validate:value=>Number.isFinite(Number(value))&&Number(value)>0?null:'Enter an amount greater than zero.'},
       {key:'amountMinor',label:'Amount in paise',required:true,validate:value=>Number.isSafeInteger(Number(value))&&Number(value)>0?null:'The amount is not a valid paise value.'},
       {key:'accountId',label:'Source account',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a saved source account.'},
@@ -100,6 +101,7 @@ export async function executeFinanceAction(draft:FinanceTransactionDraft,confirm
   ].join('|')
   return omniActionRegistry.execute(ACTION_ID,{
     transactionType:draft.transactionType,
+    title:draft.title,
     amount:draft.amount,
     amountMinor:draft.amountMinor,
     accountId:draft.accountId,
