@@ -1,0 +1,85 @@
+/** Canonical task semantics shared by task views and summaries. */
+export type TaskStatus = 'Inbox' | 'Not started' | 'In progress' | 'Completed' | 'Deferred' | 'Cancelled'
+
+export type TaskLike = {
+  kind?: string
+  status?: unknown
+  date?: string
+  start?: string
+  end?: string
+  recurrence?: string
+  recurrenceSource?: string
+  [key: string]: unknown
+}
+
+const STATUSES: TaskStatus[] = ['Inbox', 'Not started', 'In progress', 'Completed', 'Deferred', 'Cancelled']
+const TERMINAL = new Set<TaskStatus>(['Completed', 'Deferred', 'Cancelled'])
+
+export function normalizeTaskStatus(status: unknown): TaskStatus {
+  return STATUSES.includes(status as TaskStatus) ? status as TaskStatus : 'Not started'
+}
+
+/** A recurring master is a reusable rule, not a work item that can be completed. */
+export function isRecurringTaskMaster(task: TaskLike): boolean {
+  return task.kind === 'task' && !task.recurrenceSource && Boolean(task.recurrence && task.recurrence !== 'None')
+}
+
+export function isConcreteTask(task: TaskLike): boolean {
+  return task.kind === 'task' && !isRecurringTaskMaster(task)
+}
+
+/** The day the user intends to work on the task; fall back to its deadline if unscheduled. */
+export function taskScheduledDate(task: TaskLike): string {
+  const start = String(task.start || '')
+  return (start.includes('T') ? start.slice(0, 10) : '') || String(task.date || '').slice(0, 10)
+}
+
+/** Only the explicit Due date field is a deadline. A scheduled start is not overdue by itself. */
+export function taskDueDate(task: TaskLike): string {
+  return String(task.date || '').slice(0, 10)
+}
+
+export function isTaskActive(task: TaskLike): boolean {
+  return !TERMINAL.has(normalizeTaskStatus(task.status))
+}
+
+export interface TaskSummary {
+  completed: number
+  open: number
+  active: number
+  deferred: number
+  cancelled: number
+  total: number
+  percent: number
+  overdue: number
+  scheduledToday: number
+  recurringSchedules: number
+}
+
+export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
+  const schedules = tasks.filter(isRecurringTaskMaster)
+  const concrete = tasks.filter(isConcreteTask)
+  const completed = concrete.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
+  const cancelled = concrete.filter(task => normalizeTaskStatus(task.status) === 'Cancelled').length
+  const deferred = concrete.filter(task => normalizeTaskStatus(task.status) === 'Deferred').length
+  const activeTasks = concrete.filter(isTaskActive)
+  const active = activeTasks.length
+  const total = concrete.length - cancelled
+  const overdue = activeTasks.filter(task => {
+    const due = taskDueDate(task)
+    return Boolean(due && due < today)
+  }).length
+  const scheduledToday = activeTasks.filter(task => taskScheduledDate(task) === today).length
+  return {
+    completed,
+    open: active + deferred,
+    active,
+    deferred,
+    cancelled,
+    total,
+    percent: total ? Math.round(completed / total * 100) : 0,
+    overdue,
+    scheduledToday,
+    recurringSchedules: schedules.length,
+  }
+}
