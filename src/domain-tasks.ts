@@ -42,6 +42,25 @@ export function isConcreteTask(task: TaskLike): boolean {
   return !isRecurringTaskMaster(task) || Boolean(taskRecurrenceAnchorDate(task))
 }
 
+
+/** Create an independent task occurrence without carrying completion or time-tracking state forward. */
+export function resetRecurringTaskProgress<T extends TaskLike>(task: T): T {
+  const copy = { ...task, status: 'Not started' } as T
+  if (Array.isArray(task.checklist)) {
+    copy.checklist = task.checklist.map((item: unknown) => {
+      if (typeof item === 'string') return { text: item, done: false }
+      if (item && typeof item === 'object') return { ...(item as Record<string, unknown>), done: false }
+      return { text: String(item ?? ''), done: false }
+    })
+  }
+  delete copy.actual
+  delete copy.recurrenceState
+  delete copy.recurrenceDay
+  delete copy.completedAt
+  delete copy.completionDate
+  return copy
+}
+
 /** The day the user intends to work on the task; fall back to its deadline if unscheduled. */
 export function taskScheduledDate(task: TaskLike): string {
   const start = String(task.start || '')
