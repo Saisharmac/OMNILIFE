@@ -1,3 +1,11 @@
+## 32.0.0 — Central AI provider settings
+- Moved Gemini key and model configuration into one global Settings section shared by JARVIS and Food Intelligence.
+- Removed duplicate credential entry and persistence logic from the nutrition workspace.
+- Added clear local-storage, privacy, key restriction and usage-quota guidance.
+- Kept AI optional; local records, manual nutrition logging and non-AI JARVIS commands remain usable without a key.
+- No IndexedDB schema migration; existing Gemini configuration is reused in place.
+- Updated service-worker cache to v38.
+
 ## 31.0.0 — Commercial data-safety hardening
 - Excluded credential-bearing settings from manual JSON exports and scheduled local snapshots.
 - Preserved locally configured credentials during explicit backup replacement; imported backup credentials are ignored.
