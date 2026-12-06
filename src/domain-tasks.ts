@@ -9,6 +9,7 @@ export type TaskLike = {
   end?: string
   recurrence?: string
   recurrenceSource?: string
+  recurrenceState?: unknown
   [key: string]: unknown
 }
 
