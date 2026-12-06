@@ -1,3 +1,11 @@
+## 35.0.0 — First-run onboarding and privacy tour
+- Added a three-step first-run guide covering the product model, local data storage, backups, optional AI, voice permissions and estimate limitations.
+- Onboarding appears only for a genuinely fresh installation; existing users and existing records/preferences are not interrupted.
+- Added skip and replay controls; completion state is stored locally and can be updated without duplicate markers.
+- No IndexedDB schema migration; onboarding uses the existing settings record store.
+- Added regression tests for first-run detection and returning-user protection.
+- Updated service-worker cache to v41.
+
 ## 34.0.0 — Mobile interaction and motion refinement
 - Improved keyboard focus visibility and touch ergonomics for primary actions, navigation, record controls and form fields.
 - Added coarse-pointer and hoverless-device interaction fallbacks so 3D hover effects do not interfere with touch use.
