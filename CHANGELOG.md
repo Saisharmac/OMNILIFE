@@ -1,3 +1,11 @@
+## 42.1.0 — Action history and editable local memories
+- Added a read-only OMNI action-history panel covering finance transactions, budgets, loans, nutrition/training, journal, tasks and preference changes with timestamps, source commands and record references where available.
+- Added direct navigation from relevant audit entries to the owning workspace; opening a workspace never replays an action.
+- Expanded local OMNI memory management to list all saved memories and edit or delete individual items. Memory creation, updates and deletion now write local audit receipts.
+- Kept Gemini context categories off by default and per-request only; the current disclosure/approval gate remains required for every Gemini send. No change to data-sharing defaults.
+- No IndexedDB schema migration. Updated app version to 42.1.0 and service-worker cache to v55.
+- Full Android device QA remains separate from GitHub CI.
+
 ## 42.0.0 — User-approved local aliases
 - Added proposal and explicit approval flow for Finance account and Nutrition food aliases; aliases resolve only to exact existing records in their own module.
 - Finance uses exact saved account titles before approved aliases; Nutrition uses exact catalogue food titles before approved aliases and still validates countable serving and complete nutrition values.
