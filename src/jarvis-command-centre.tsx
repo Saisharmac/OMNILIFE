@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Bot, Check, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import type { RecordBase } from './db'
-import { addRecord, updateRecord } from './db'
+import { addRecord, updateRecord, removeRecord } from './db'
 
 type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void }
 type DraftTask = { title: string; date: string; priority: string }
@@ -19,6 +19,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [voiceError,setVoiceError]=useState('')
   const [messages,setMessages]=useState<{role:'jarvis'|'you';text:string}[]>([{role:'jarvis',text:'I am online. We can plan tomorrow, review your commitments, or check in on today. What would you like to do?'}])
   const [draft,setDraft]=useState<DraftTask[]>([])
+  const [draftSource,setDraftSource]=useState('local')
+  const [lastActionAudit,setLastActionAudit]=useState<RecordBase|null>(null)
   const [checkIn,setCheckIn]=useState<RecordBase|null>(null)
   const [checkInAnswer,setCheckInAnswer]=useState('')
   const [aiConsent,setAiConsent]=useState(false)
@@ -32,7 +34,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const habits=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),[records])
 
   useEffect(()=>{active.current=true;return()=>{active.current=false;recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
-  useEffect(()=>{if(!ready)return;const history=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-message').sort((a,b)=>String(a.value?.createdAt||a.createdAt).localeCompare(String(b.value?.createdAt||b.createdAt))).slice(-30).map(r=>({role:r.value?.role==='you'?'you' as const:'jarvis' as const,text:String(r.value?.text||'')}));if(history.length)setMessages(history)},[ready])
+  useEffect(()=>{if(!ready)return;const audit=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-action-audit').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt)))[0];if(audit)setLastActionAudit(audit);const history=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-message').sort((a,b)=>String(a.value?.createdAt||a.createdAt).localeCompare(String(b.value?.createdAt||b.createdAt))).slice(-30).map(r=>({role:r.value?.role==='you'?'you' as const:'jarvis' as const,text:String(r.value?.text||'')}));if(history.length)setMessages(history)},[ready])
   useEffect(()=>{
     let stopped=false
     const evaluate=async()=>{
@@ -113,10 +115,14 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const lower=text.toLowerCase()
     if(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan|what.*tomorrow/i.test(lower)){
       const list=parseTasks(text.replace(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan/ig,''))
-      setDraft(list)
+      setDraft(list);setDraftSource('local planning')
       const habitNames=habits.map(h=>String(h.value?.name||'')).filter(Boolean)
       const response=list.length?`I drafted ${list.length} item(s) for tomorrow. Review them below; nothing is saved until you approve. Your tracked habits include ${habitNames.length?habitNames.join(', '):'none yet'}; mention any habits or activities you want to include.`:`Let's build tomorrow's plan. Tell me your work tasks, appointments, activities, workouts and habits, separated by commas. I will prepare a draft for your approval. Your current tracked habits: ${habitNames.length?habitNames.join(', '):'none yet'}.`
       await persistMessage('jarvis',response);say(response);return
+    }
+    if(/^(add|create) task\\b/i.test(lower)){
+      const title=clean(text.replace(/^(add|create) task\\s*/i,'').replace(/^(for )?(today|tomorrow)\\s*/i,''))
+      if(title){setDraft([{title,date:/\\btoday\\b/i.test(text)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}]);setDraftSource('local command');const response='I prepared a task proposal. Review it and approve before I save it.';await persistMessage('jarvis',response);say(response);return}
     }
     if(/what.*(tasks|plan|schedule).*(today)|today.*(tasks|plan|schedule)/i.test(lower)){
       const list=openTasks.filter(t=>t.date===today)
@@ -145,22 +151,41 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     setInput('');setAiBusy(true);setVoiceError('')
     await persistMessage('you',text)
     try{
-      const prompt='You are JARVIS, a helpful personal productivity assistant. Respond naturally and concisely. You may help the user reason, plan, organise and reflect. Do not claim to have changed app records or performed external actions. If a change is requested, describe a proposed action and tell the user to use the local approval workflow. Do not provide medical diagnoses or personalised investment recommendations. User message: '+text
-      const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.45,maxOutputTokens:700}})})
+      const prompt='You are JARVIS, a careful personal productivity assistant. Return one JSON object with keys reply (string) and proposedTasks (array). Each proposedTasks item must have title (string), date (YYYY-MM-DD), priority (Low, Medium, High or Urgent). Only propose tasks if the user clearly asks to create, add, schedule or plan tasks; otherwise return an empty array. Resolve today and tomorrow relative to the user local date '+today+'. Do not claim you changed records. Do not create finance, medical or destructive actions. Keep reply concise. User message: '+text
+      const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35,maxOutputTokens:900,responseMimeType:'application/json'}})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
-      const answer=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
-      if(!answer)throw new Error('Gemini returned an empty response.')
-      await persistMessage('jarvis',answer);say(answer)
+      const raw=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
+      if(!raw)throw new Error('Gemini returned an empty response.')
+      let parsed:any
+      try{parsed=JSON.parse(raw)}catch{parsed={reply:raw,proposedTasks:[]}}
+      const answer=String(parsed.reply||raw)
+      const proposed=Array.isArray(parsed.proposedTasks)?parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium'})).filter((item:DraftTask)=>item.title.length>1).slice(0,12):[]
+      if(proposed.length){setDraft(proposed);setDraftSource('Gemini proposal');}
+      await persistMessage('jarvis',proposed.length?answer+' I prepared a task proposal below. Nothing will be saved until you approve it.':answer);say(answer)
     }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
     finally{setAiBusy(false);setAiConsent(false)}
   }
   async function approvePlan(){
     if(!draft.length)return
-    for(const item of draft)await addRecord({kind:'task',title:item.title,date:item.date,status:'Not started',priority:item.priority,category:'Personal',source:'jarvis-approved-plan'})
-    setDraft([]);await onRefresh()
-    const response='Tomorrow’s plan has been saved to your local tasks. I will check in while OMNILIFE is active, within your configured check-in window.'
-    await persistMessage('jarvis',response);say(response);onNotice('JARVIS saved your approved plan for tomorrow.')
+    const created:string[]=[]
+    for(const item of draft){const saved=await addRecord({kind:'task',title:item.title,date:item.date,status:'Not started',priority:item.priority,category:'Personal',source:'jarvis-approved-plan'});created.push(saved.id)}
+    const approvedAt=new Date().toISOString()
+    const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'create_tasks',taskIds:created,titles:draft.map(x=>x.title),source:draftSource,approvedAt}})
+    setLastActionAudit(audit);setDraft([]);await onRefresh()
+    const response=`Approved. I created ${created.length} task(s) in your local task list. You can review or undo this batch below.`
+    await persistMessage('jarvis',response);say(response);onNotice('JARVIS saved your approved task proposal.')
+  }
+  async function undoLastAction(){
+    const ids=lastActionAudit?.value?.taskIds
+    if(!Array.isArray(ids)||!ids.length)return
+    const candidates=records.filter(r=>ids.includes(r.id)&&r.kind==='task')
+    const safe=candidates.filter(r=>(r.status||'Not started')==='Not started'&&r.updatedAt===r.createdAt)
+    if(!safe.length){onNotice('Nothing can be safely undone: the proposed tasks have changed or are no longer present.');return}
+    if(!window.confirm(`Undo the last JARVIS batch by removing ${safe.length} unchanged task(s)?`))return
+    for(const item of safe)await removeRecord(item.id)
+    await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'undo_create_tasks',taskIds:safe.map(x=>x.id),undoneAt:new Date().toISOString(),source:'user-approved-undo'}})
+    setLastActionAudit(null);await onRefresh();onNotice(`Undid ${safe.length} unchanged JARVIS-created task(s).`)
   }
   async function answerCheckIn(answer:string){
     if(!checkIn)return
@@ -209,7 +234,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:10,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending only the message above to Gemini for this request. No OMNILIFE records are attached.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
-    {draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Tomorrow’s proposed plan</h3><p>Review before saving. These tasks are not yet in your records.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row"><span className="tag">{d.priority}</span><div className="row-grow"><b>{d.title}</b><small>{d.date}</small></div><button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
+    {draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row"><span className="tag">{d.priority}</span><div className="row-grow"><b>{d.title}</b><small>{d.date}</small></div><button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
+    {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>JARVIS action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
     {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. JARVIS will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
     <section className="panel"><div className="panel-title"><div><h3>Proactive check-ins</h3><p>Randomised prompts while this app is open and active. Browser background delivery is not guaranteed.</p></div></div>
       <div className="setting-row"><div><b>JARVIS check-ins</b><small>Ask about open tasks and habits during the day.</small></div><input type="checkbox" checked={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.proactiveEnabled!==false} onChange={e=>void savePreference('proactiveEnabled',e.target.checked)}/></div>
