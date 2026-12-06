@@ -50,6 +50,13 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Use **↑ / ↓** and **Enter** to operate the palette without a mouse. Android users can use the same searchable actions with touch.
 - The palette reads the existing IndexedDB records and delegates writes to existing app functions. No database migration, cloud service or external API is introduced.
 
+## OMNILIFE 5.1 task board
+
+- Switch Tasks between the existing priority-sorted list and a six-lane workflow board.
+- Board lanes show Inbox, Not started, In progress, Completed, Deferred and Cancelled tasks so no status is hidden.
+- Move a task between lanes using the touch-friendly status control; opening a task still uses the existing editor.
+- The board groups the current filtered task results and preserves task IDs, checklist details, dates, priority and existing IndexedDB records.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.
