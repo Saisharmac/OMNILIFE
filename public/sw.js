@@ -1,3 +1,18 @@
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const clientsList = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clientsList) {
+      if ('focus' in client) {
+        await client.focus();
+        client.postMessage({ type: 'OPEN_JARVIS' });
+        return;
+      }
+    }
+    await self.clients.openWindow(new URL('?open=jarvis', self.registration.scope).toString());
+  })());
+});
+
 const CACHE = 'omnilife-shell-v22';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
