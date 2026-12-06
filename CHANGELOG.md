@@ -1,3 +1,15 @@
+## 48.0.0 — Global data organizer and legacy workspace controls
+- Added a persistent Arrange data action across every app section, plus contextual Arrange and sorting controls on record workspaces.
+- Added global sorting by recent/oldest creation, record date, title, status and task priority without mutating stored data.
+- Added a preview-first local Data Organizer that scans older and newer records, proposes conservative repairs and reports record counts by type.
+- Repairs include whitespace normalization, known legacy task/event/transaction date fields, recognized legacy task statuses and unique exact account-name links. Unknown custom statuses and ambiguous links are preserved.
+- Invalid and impossible dates are rejected; deadlines are never inferred from creation timestamps.
+- Duplicate candidates are surfaced for manual review; no automatic deletion or merging occurs.
+- Applying repairs creates a local pre-change snapshot and updates only records with approved patches. A rollback action restores the snapshot while preserving local credentials.
+- Fixed planned-today accounting so completed daily allocations count as planned work without hiding the master task.
+- Added regression tests for legacy repair safety, ambiguous links, duplicate review, date validation and record identity preservation.
+- No IndexedDB schema migration. Updated the app version to 48.0.0 and service-worker cache to v64.
+
 ## 47.0.0 — Task data clarity and accurate completion accounting
 - Separated reusable recurrence rules from task occurrences. The original dated task is the first occurrence and is counted once; each generated future date is a separate work item. An unanchored rule is not counted as a task.
 - Rebuilt task summary metrics: Completed is an absolute count; Open includes unfinished and deferred instances; Upcoming shows future active instances; Overdue uses only an explicit Due date; and the completion rate excludes future-dated instances so the 90-day recurrence forecast does not dilute today's progress.
