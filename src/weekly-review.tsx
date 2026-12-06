@@ -18,7 +18,7 @@ export function durationMinutes(start:unknown,end:unknown):number{
 const inRange=(date:unknown,start:string,end:string)=>String(date||'')>=start&&String(date||'')<=end
 export function weeklySummary(records:RecordBase[],selectedDate:string){
  const range=weeklyRange(selectedDate)
- const allocationRows=records.filter(r=>r.kind==='task'&&(r.planAllocation===true||r.allocationType==='daily'))
+ const allocationRows=records.filter(r=>r.kind==='task'&&(r.planAllocation===true||r.allocationType==='daily')&&r.archived!==true&&inRange(r.allocationDate||r.start||r.date,range.start,range.end))
  const allocatedMasterIds=new Set(allocationRows.map(r=>String(r.planGroupId||r.masterTaskId||'')).filter(Boolean))
  const tasks=records.filter(r=>{
   if(r.kind!=='task'||r.archived===true)return false
