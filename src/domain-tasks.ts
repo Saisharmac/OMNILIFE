@@ -19,9 +19,19 @@ export function normalizeTaskStatus(status: unknown): TaskStatus {
   return STATUSES.includes(status as TaskStatus) ? status as TaskStatus : 'Not started'
 }
 
-/** A recurring master is a reusable rule, not a work item that can be completed. */
+/** A recurring master stores the repeat rule on its original (first) task occurrence. */
 export function isRecurringTaskMaster(task: TaskLike): boolean {
   return task.kind === 'task' && !task.recurrenceSource && Boolean(task.recurrence && task.recurrence !== 'None')
+}
+
+
+/** Pause the recurrence rule without changing the status of its first task occurrence. */
+export function isRecurringSchedulePaused(task: TaskLike): boolean {
+  if (!isRecurringTaskMaster(task)) return false
+  if (task.recurrenceState === 'Paused') return true
+  if (task.recurrenceState === 'Active') return false
+  // Backward compatibility: old recurring records used Cancelled to stop the rule.
+  return normalizeTaskStatus(task.status) === 'Cancelled'
 }
 
 export function isConcreteTask(task: TaskLike): boolean {
