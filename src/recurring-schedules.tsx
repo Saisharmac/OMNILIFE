@@ -1,6 +1,6 @@
 import type { RecordBase } from './db'
 import { compareTasksByDueDate } from './task-board'
-import { isRecurringSchedulePaused, normalizeTaskStatus, taskScheduledDate } from './domain-tasks'
+import { isRecurringSchedulePaused, normalizeTaskStatus, taskDueDate, taskScheduledDate } from './domain-tasks'
 
 interface Props {
   schedules: RecordBase[]
@@ -32,7 +32,7 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
             const generated = occurrences.filter(item => item.recurrenceSource === schedule.id)
             const paused = isRecurringSchedulePaused(schedule)
             const upcoming = paused ? [] : generated
-              .filter(item => taskScheduledDate(item) >= today && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(item.status)))
+              .filter(item => taskScheduledDate(item) >= today && !(taskDueDate(item) && taskDueDate(item) < today) && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(item.status)))
               .sort(compareTasksByDueDate)
             const next = upcoming[0]
             const cadence = schedule.recurrence === 'Weekly'
