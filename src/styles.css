@@ -1175,3 +1175,17 @@ button{touch-action:manipulation}
 .task-plan-actual input{min-width:0}
 .task-plan-day.is-archived{opacity:.55}
 @media(max-width:640px){.task-plan-day{grid-template-columns:minmax(0,1fr) minmax(110px,.8fr)}.task-plan-actual{grid-column:1/-1;justify-content:flex-end}.task-plan-actual input{max-width:110px}.task-plan-actions{align-items:flex-start;flex-direction:column}}
+
+/* V50 personal food library: compact, scannable and touch-friendly */
+.nutrition-library-item{border:1px solid var(--line,#263244);border-radius:13px;padding:12px;margin:10px 0;background:rgba(12,22,36,.48)}
+.nutrition-library-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.nutrition-library-head>div{display:grid;gap:4px;min-width:0}
+.nutrition-library-head b{overflow-wrap:anywhere}
+.nutrition-library-head small{color:var(--muted,#94a3b8);font-size:11px}
+.nutrition-library-macros{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0}
+.nutrition-library-macros span{border:1px solid var(--line,#263244);border-radius:8px;padding:5px 8px;font-size:11px;color:var(--muted,#b7c5d6)}
+.nutrition-library-item details{margin:8px 0}
+.nutrition-library-item summary{font-size:11px;color:#8ddcf6;cursor:pointer}
+.nutrition-plus-tabs button{min-height:40px;padding:8px 15px}
+.nutrition-plus-tabs{scrollbar-width:thin}
+@media(max-width:520px){.nutrition-library-head{align-items:flex-start}.nutrition-library-head button{min-height:38px;padding:7px 9px;font-size:11px}.nutrition-library-macros{gap:5px}.nutrition-library-macros span{font-size:10px;padding:5px 6px}}

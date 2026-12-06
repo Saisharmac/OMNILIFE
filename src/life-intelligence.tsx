@@ -25,27 +25,26 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   const finance=summarizeFinance(accounts,tx,investments,loans,month)
   const tasks=records.filter(r=>r.kind==='task')
   const taskStats=summarizeTasks(tasks,day)
-  const open=taskStats.open
-  const overdue=taskStats.overdue
-  const due=taskStats.dueToday
   const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===day)
-  const nutrition=meals.reduce((a,r)=>({calories:a.calories+n(r.calories),protein:a.protein+n(r.protein),carbs:a.carbs+n(r.carbs),fat:a.fat+n(r.fat)}),{calories:0,protein:0,carbs:0,fat:0})
+  const nutrition=meals.reduce((a,r)=>({calories:a.calories+n(r.calories),protein:a.protein+n(r.protein),carbs:a.carbs+n(r.carbs),fat:a.fat+n(r.fat),incompleteEntries:a.incompleteEntries+(r.nutritionIncomplete===true||r.calories==null||r.protein==null||r.carbs==null||r.fat==null?1:0)}),{calories:0,protein:0,carbs:0,fat:0,incompleteEntries:0})
   const journal=records.filter(r=>r.kind==='journal'&&r.date===day)
   const measurements=records.filter(r=>r.kind==='setting'&&r.title==='fitness-measurement').sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   const goal=localSetting(records,'fitness-goal')?.value
+  const nutritionTargets=localSetting(records,'nutrition-targets')?.value||{}
   const reflections=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('daily-life-reflection-')).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   const income=tx.filter(r=>r.transactionType==='Income'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
   const expense=tx.filter(r=>r.transactionType==='Expense'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
-  return{day,month,netWorth:finance.netWorthMinor/100,cash:finance.cashMinor/100,investmentValue:finance.investmentsMinor/100,liabilities:finance.liabilitiesMinor/100,income,expense,savingsRate:finance.savingsRate,taskTotal:taskStats.uniqueTasks,openTasks:taskStats.open,overdue:taskStats.overdue,due:taskStats.dueToday,completed:taskStats.completed,meals:meals.length,...nutrition,journalEntries:journal.length,latestWeight:measurements[0]?.value?.weight??null,goal:goal?.type?String(goal.type)+' · target '+String(goal.targetWeight||'')+' kg':'Not set',reflectionCount:reflections.length}
+  return{day,month,netWorth:finance.netWorthMinor/100,cash:finance.cashMinor/100,investmentValue:finance.investmentsMinor/100,liabilities:finance.liabilitiesMinor/100,income,expense,savingsRate:finance.savingsRate,taskTotal:taskStats.uniqueTasks,openTasks:taskStats.open,overdue:taskStats.overdue,due:taskStats.dueToday,completed:taskStats.completed,meals:meals.length,...nutrition,proteinTarget:Number(nutritionTargets.protein)>0?Number(nutritionTargets.protein):null,journalEntries:journal.length,latestWeight:measurements[0]?.value?.weight??null,goal:goal?.type?String(goal.type)+' · target '+String(goal.targetWeight||'')+' kg':'Not set',reflectionCount:reflections.length}
  },[records])
  const observations=useMemo(()=>{
   const items:string[]=[]
-  if(summary.overdue>0)items.push(summary.overdue+' overdue obligation(s) need triage. Consider choosing one essential task and rescheduling the rest.')
-  if(summary.due>5)items.push(summary.due+' tasks are scheduled for today; check whether the workload is realistic.')
+  if(summary.overdue>0)items.push(summary.overdue+' overdue task(s) need triage. Consider choosing one essential task and rescheduling the rest.')
+  if(summary.due>0)items.push(summary.due+' task(s) have a deadline today; check capacity before adding more work.')
   if(summary.meals===0)items.push('No meals are logged today. Nutrition insights will be more useful when food entries are recorded.')
-  if(summary.meals>0&&summary.protein<50)items.push('Recorded protein so far is '+Math.round(summary.protein)+' g. Compare it with your own daily target; the day may be incomplete.')
+  if(summary.incompleteEntries>0)items.push(summary.incompleteEntries+' nutrition entry(ies) have partial data. Use label details or macro values before relying on the daily totals.')
+  if(summary.meals>0&&summary.proteinTarget&&summary.protein<summary.proteinTarget)items.push('Recorded protein is '+Math.round(summary.protein)+' g against your configured '+summary.proteinTarget+' g target so far. The day may be incomplete; treat this as a progress check, not a diagnosis.')
   if(summary.income>0&&summary.expense>summary.income)items.push('Current-month recorded expenses exceed recorded income. Review categories and confirm that all income entries are present.')
-  if(summary.openTasks>0&&summary.taskTotal>0&&summary.completed/summary.taskTotal<0.35)items.push('Less than 35% of recorded tasks are completed. Reduce active work in progress or split large tasks.')
+  if(summary.openTasks>0)items.push(summary.openTasks+' task obligation(s) remain open. Consider closing, deferring or breaking down work before adding more.')
   if(summary.journalEntries===0)items.push('No time-journal entries are recorded today, so time-allocation insights are limited.')
   if(!items.length)items.push('Your current records do not show a clear warning. Keep logging consistently to build more useful trends.')
   return items
@@ -58,7 +57,7 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   if(!consent){setError('Approve sending the aggregated segment summary to Gemini first.');return}
   setBusy(true);setError('');setAiText('')
   try{
-   const safeSummary={date:summary.day,finance:{netWorth:summary.netWorth,cash:summary.cash,investmentValue:summary.investmentValue,liabilities:summary.liabilities,monthIncome:summary.income,monthExpenses:summary.expense},productivity:{openTasks:summary.openTasks,overdueTasks:summary.overdue,dueToday:summary.due,completedTasks:summary.completed,totalTasks:summary.taskTotal,journalEntriesToday:summary.journalEntries},nutrition:{loggedMealsToday:summary.meals,calories:summary.calories,proteinGrams:summary.protein,carbsGrams:summary.carbs,fatGrams:summary.fat},fitness:{latestRecordedWeightKg:summary.latestWeight,goal:summary.goal}}
+   const safeSummary={date:summary.day,finance:{netWorth:summary.netWorth,cash:summary.cash,investmentValue:summary.investmentValue,liabilities:summary.liabilities,monthIncome:summary.income,monthExpenses:summary.expense},productivity:{openTasks:summary.openTasks,overdueTasks:summary.overdue,dueToday:summary.due,completedTasks:summary.completed,totalTasks:summary.taskTotal,journalEntriesToday:summary.journalEntries},nutrition:{loggedMealsToday:summary.meals,calories:summary.calories,proteinGrams:summary.protein,carbsGrams:summary.carbs,fatGrams:summary.fat,incompleteEntries:summary.incompleteEntries},fitness:{latestRecordedWeightKg:summary.latestWeight,goal:summary.goal}}
    const prompt='You are OMNILIFE, a careful personal operating-system analyst. Review these aggregate metrics from the user\'s own local modules. Identify cross-domain relationships, distinguish facts from hypotheses, do not diagnose health conditions or recommend specific investments, and give at most 5 practical next actions. Mention missing/incomplete data. Do not invent trends from a single day. Return concise headings and bullets. Data: '+JSON.stringify(safeSummary)
    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.3}})})
    const payload=await response.json()

@@ -150,9 +150,27 @@ describe('nutrition, recurrence and backup', () => {
     expect(totals.waterGlasses).toBe(6)
   })
 
+  it('flags entries with incomplete label or macro data without counting water as incomplete', () => {
+    const totals = nutritionTotals([
+      { meal: 'Snack', calories: 90, protein: null, carbs: 20, fat: null },
+      { meal: 'Supplement', calories: 100, protein: 25, carbs: null, fat: null, nutritionIncomplete: true },
+      { meal: 'Water', quantity: 500, unit: 'ml', calories: 0, protein: 0, carbs: 0, fat: 0 },
+    ])
+    expect(totals.incompleteEntries).toBe(2)
+    expect(totals.calories).toBe(190)
+  })
+
   it('scales a saved food nutrition profile by servings', () => {
     expect(scaleFoodMacros({ calories: 240, protein: 20, carbs: 30, fat: 8, fiber: 3, sugar: 4 }, 1.5))
       .toEqual({ calories: 360, protein: 30, carbs: 45, fat: 12, fiber: 4.5, sugar: 6 })
+  })
+
+  it('derives scaled food energy from macros when label calories are missing', () => {
+    expect(scaleFoodMacros({ protein: 24, carbs: 3, fat: 2 }, 2)).toEqual({ calories: 252, protein: 48, carbs: 6, fat: 4, fiber: null, sugar: null })
+  })
+
+  it('preserves unknown food energy instead of converting it to zero', () => {
+    expect(scaleFoodMacros({ protein: null, carbs: null, fat: null }, 1).calories).toBeNull()
   })
 
   it('clamps monthly recurrence dates rather than skipping months', () => {

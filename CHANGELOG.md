@@ -1,3 +1,17 @@
+## 50.0.0 — OMNILIFE commercial completion milestone
+- Consolidated NutritionPlus from seven overlapping tabs to five focused workspaces: Food, Library, Supplements, Activity and Progress. Removed its duplicate scanner surface; the separate Food Intelligence Studio remains the single AI analysis workflow.
+- Added a searchable personal food library with pinned items, serving details, nutrient/micronutrient metadata, source/confidence notes, nutrition editing and one-tap repeat logging.
+- Manual snack capture now saves a reusable pinned food and a diary entry together. Reviewed AI search/photo foods can be saved to the library; logging a reviewed meal also promotes its foods for reuse.
+- Corrected nutrition energy handling: explicit product/food label calories win; otherwise available protein/carbohydrate/fat values estimate kcal using 4/4/9. Missing energy remains unknown instead of becoming a false zero. Sugar is not added a second time to total carbohydrates.
+- Supplement definitions now capture label calories and per-dose macros. A logged supplement contributes to food totals only when label energy or enough macro data is known; protein-containing powders are no longer forcibly marked zero-calorie.
+- Routed OMNI's approved supplement logging through the same nutrition energy calculation and diary accounting as the Nutrition workspace.
+- Fixed AI food search quantity scaling for grams/millilitres and stores the correct reusable 100 g/100 ml serving basis.
+- Replaced inline workspace sorting with deterministic shared comparators; missing dates remain last in both date directions and stable tie-breaks prevent records jumping unpredictably.
+- Aligned Home's cross-life task insights with canonical task summaries so daily allocations and recurrence templates do not inflate obligation counts.
+- Added focused regression coverage for nutrition energy, unknown values, serving scaling and stable sorting. Existing local IndexedDB stores remain unchanged; no schema migration.
+- Added the ten-pass commercial audit and documented realistic future gaps: verified external food databases, barcode capture, encrypted local vault, external calendar sync, background notification guarantees and bank feeds.
+- Bumped app version to 50.0.0 and service-worker cache to v66.
+
 ## 49.0.0 — Multi-day task planning and daily execution
 - Added optional inclusive plan start/end dates, daily effort and daily start time to task records; due dates remain independent deadlines.
 - Multi-day plans generate one independently editable allocation per date, with daily status and actual minutes.
