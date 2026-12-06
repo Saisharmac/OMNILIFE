@@ -3,6 +3,7 @@ import type { RecordBase } from './db'
 export type FinanceTransactionType = 'Income' | 'Expense' | 'Transfer'
 export type FinanceTransactionDraft = {
   transactionType: FinanceTransactionType
+  title: string
   amount: number
   amountMinor: number
   accountId: string
@@ -67,6 +68,15 @@ function resolveCategory(text:string):string {
   const q=normalize(text)
   return categories.find(category=>category.words.some(word=>q.includes(normalize(word))))?.name||'Other'
 }
+function resolveTitle(text:string,transactionType:FinanceTransactionType,category:string):string {
+  if(transactionType==='Transfer')return 'Account transfer'
+  const pattern=transactionType==='Expense'
+    ? /\\b(?:on|for|towards)\\s+(.+?)(?=\\s+(?:from|using|via|in|dated)\\b|$)/i
+    : /\\b(?:for|as)\\s+(.+?)(?=\\s+(?:from|into|in|on|dated)\\b|$)/i
+  const extracted=text.match(pattern)?.[1]?.replace(/[.!?]+$/,'').trim()
+  const title=extracted|| (category!=='Other'?category:transactionType)
+  return title.slice(0,64).replace(/^\\w/,letter=>letter.toUpperCase())
+}
 function accountMatches(text:string,accounts:RecordBase[]):RecordBase[] {
   const q=normalize(text)
   const exact=accounts.filter(account=>{
@@ -116,7 +126,7 @@ export function parseFinanceIntent(records:RecordBase[],text:string,today=localD
   if(missing.length) return {status:'missing',transactionType,missing,choices:choices.length?[...new Set(choices)]:undefined}
   const amountMinor=moneyMinor(String(amount))
   return {status:'ready',draft:{
-    transactionType,amount:amount!,amountMinor,
+    transactionType,title:resolveTitle(text,transactionType,resolveCategory(text)),amount:amount!,amountMinor,
     accountId:source!.id,accountName:source!.title,
     ...(transfer?{toAccountId:destination!.id,toAccountName:destination!.title}:{}),
     category:resolveCategory(text),date:parseDate(text,today),sourceText:text
