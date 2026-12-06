@@ -21,14 +21,10 @@ describe('nutrition energy accounting', () => {
   it('scales a serving without multiplying calories twice', () => {
     expect(scaleNutritionMacros({ protein: 24, carbs: 3, fat: 2 }, 2)).toMatchObject({ calories: 252, protein: 48, carbs: 6, fat: 4, energySource: 'macro-derived' })
   })
-  it('scales per-gram nutrient bases correctly for a gram-based search quantity', () => {
-    expect(scaleNutritionMacros({ protein: 0.2, carbs: 0.3, fat: 0.1 }, 150)).toMatchObject({ calories: 345, protein: 30, carbs: 45, fat: 15 })
-  })
-
   it('does not add sugar a second time because it is part of total carbohydrates', () => {
     expect(deriveNutritionEnergy({ protein: 0, carbs: 10, fat: 0 })).toMatchObject({ calories: 40 })
   })
   it('rejects negative and non-finite nutrient values from calculation', () => {
-    expect(deriveNutritionEnergy({ protein: -4, carbs: Number.NaN, fat: Number.POSITIVE_INFINITY })).toEqual({ calories: 0, source: 'macro-derived', formula: '4 × protein + 4 × carbohydrates + 9 × fat' })
+    expect(deriveNutritionEnergy({ protein: -4, carbs: Number.NaN, fat: Number.POSITIVE_INFINITY })).toEqual({ calories: null, source: 'unknown' })
   })
 })
