@@ -1,3 +1,12 @@
+## 41.2.0 — Explicit loan and liability capture
+- Added deterministic natural-language loan capture for original principal, current outstanding principal, annual interest rate and EMI, including INR lakh/crore amounts.
+- Captures a loan type/name and lender only when stated; defaults unstated payment frequency to Monthly and displays that default in the review.
+- Requires all four financial terms, rejects outstanding principal above original principal and rejects rates outside 0–100%. No amortisation schedule or missing amount is invented.
+- Routes loan creation through shared OMNI action `finance.loan.create` with explicit confirmation, validation, five-minute idempotency, atomic loan-plus-audit persistence and read-back verification.
+- Clearly labels the result as a local liability record only; it does not apply for credit, contact lenders, disburse funds or make repayments. No IndexedDB schema migration.
+- Added parser and registry integration tests for lakh amounts, commas, named loan types, missing terms, invalid balance/rate, explicit approval and duplicate execution.
+- Updated app version to 41.2.0 and service-worker cache to v53.
+
 ## 41.1.0 — Natural-language budget capture
 - Added deterministic budget parsing for category, monthly rupee limit and month, including named months and ISO year-month values.
 - Defaults an unstated month to the current local month and shows that default clearly in the proposal.
