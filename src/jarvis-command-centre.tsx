@@ -49,7 +49,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const dayHabits=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed))
       const pick=candidates[0]||null
       if(pick){setCheckIn(pick);setCheckInAnswer('');await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:pick.id,shownAt:new Date().toISOString()}})}
-      else if(dayHabits.length){const habit=dayHabits[0];setCheckIn({id:habit.id,kind:'setting',title:habit.value.name||'Habit',value:{habitId:habit.id}} as RecordBase);setCheckInAnswer('')}
+      else if(dayHabits.length){const habit=dayHabits[0];setCheckIn({id:habit.id,kind:'setting',title:habit.value.name||'Habit',value:{habitId:habit.id},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()} as RecordBase);setCheckInAnswer('')}
       const minutes=Number(pref.minIntervalMinutes??75)+Math.floor(Math.random()*Math.max(1,Number(pref.randomRangeMinutes??75)))
       const next=Date.now()+minutes*60000
       nextCheckAt.current=next
