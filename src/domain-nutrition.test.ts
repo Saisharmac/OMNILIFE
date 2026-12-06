@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { deriveNutritionEnergy, scaleNutritionMacros } from './domain-nutrition'
+import { deriveNutritionEnergy, knownNutritionValue, scaleNutritionMacros } from './domain-nutrition'
 
 describe('nutrition energy accounting', () => {
+  it('preserves unknown nutrients separately from explicit zero', () => {
+    expect(knownNutritionValue(null)).toBeNull()
+    expect(knownNutritionValue(undefined)).toBeNull()
+    expect(knownNutritionValue('')).toBeNull()
+    expect(knownNutritionValue(0)).toBe(0)
+    expect(knownNutritionValue('12.5')).toBe(12.5)
+    expect(knownNutritionValue(-1)).toBeNull()
+  })
   it('prefers declared label calories over a macro estimate', () => {
     expect(deriveNutritionEnergy({ calories: 110, protein: 24, carbs: 3, fat: 2 })).toEqual({ calories: 110, source: 'label' })
   })
