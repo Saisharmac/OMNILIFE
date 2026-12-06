@@ -1068,3 +1068,40 @@ button{touch-action:manipulation}
 .task-board-date-hint{display:block;color:#8296af;font-size:10px;line-height:1.5}
 .task-board .task-board-meta{font-variant-numeric:tabular-nums}
 @media(max-width:650px){.task-board-date-toolbar{padding:10px}.task-board-date-filters{gap:5px}.task-board-date-filters .filter{padding:7px 10px;font-size:9px}}
+
+
+/* V47 task clarity: separate rules, due dates, scheduled time and effort. */
+.task-metrics{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.task-metric-explainer{margin:0;color:var(--muted,#94a3b8);font-size:11px;line-height:1.6}
+.task-form-guide{grid-column:1/-1;padding:13px 15px;border:1px solid rgba(103,216,245,.2);border-radius:12px;background:rgba(24,75,102,.14);color:#b8d9e9}
+.task-form-guide>b{display:block;margin-bottom:6px;color:#dff6ff;font-size:12px}
+.task-form-guide p{margin:5px 0;color:#a5bfd0;font-size:11px;line-height:1.6}
+.task-form-guide p:last-child{margin-bottom:0}
+.task-detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:12px 0}
+.task-detail-grid>div{min-width:0;padding:10px 11px;border:1px solid rgba(141,174,211,.12);border-radius:10px;background:rgba(5,14,26,.42)}
+.task-detail-grid small{display:block;margin-bottom:4px;color:#7f98b4;font-size:9px;text-transform:uppercase;letter-spacing:.06em}
+.task-detail-grid b{display:block;color:#d9e9f8;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.task-description,.task-notes{margin:8px 0;color:#a9bfd5;font-size:11px;line-height:1.55;overflow-wrap:anywhere}
+.task-origin{display:inline-block;margin-top:5px;color:#93b7d4;font-size:10px}
+.task-steps{margin:10px 0;padding:10px 12px;border:1px solid rgba(141,174,211,.12);border-radius:10px;background:rgba(5,14,26,.35)}
+.task-steps>small{color:#8ba8c5;font-size:10px;font-weight:800;text-transform:uppercase}
+.task-steps ul{margin:6px 0 0;padding-left:18px;color:#b8cadc;font-size:11px;line-height:1.7}
+.task-schedules-panel{display:grid;gap:12px}
+.task-schedules-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.task-schedule-count{flex:0 0 auto;padding:5px 8px;border:1px solid rgba(103,216,245,.2);border-radius:8px;background:rgba(30,104,132,.12);color:#9edcf0;font-size:10px;font-weight:800}
+.task-schedule-list{display:grid;gap:8px}
+.task-schedule-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid rgba(141,174,211,.12);border-radius:11px;background:rgba(5,14,26,.4)}
+.task-schedule-main{display:grid;gap:4px;min-width:0}
+.task-schedule-main>b{color:#e5f1ff;font-size:12px;overflow-wrap:anywhere}
+.task-schedule-main>span{color:#a9c0d7;font-size:10px;line-height:1.5}
+.task-schedule-main>small{color:#7f96b0;font-size:9px;line-height:1.5}
+.task-schedule-main>.task-schedule-cancelled{color:#f1b7b7}
+.task-schedule-row .secondary-btn{min-height:36px;padding:7px 10px;white-space:nowrap;font-size:10px}
+.task-schedule-empty{padding:16px;border:1px dashed rgba(141,174,211,.18);border-radius:11px;color:#8197b1;font-size:11px;line-height:1.55}
+@media(max-width:650px){
+ .task-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .task-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .task-schedule-row{align-items:flex-start;flex-direction:column}
+ .task-schedule-row .secondary-btn{width:100%;justify-content:center}
+ .task-schedules-heading{align-items:flex-start}
+}
