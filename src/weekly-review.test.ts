@@ -21,5 +21,15 @@ describe('weekly review aggregation',()=>{
   expect(summary.taskCount).toBe(3)
   expect(summary.completedCount).toBe(2)
  })
+ it('counts events that overlap the week and merges overlapping journal time',()=>{
+  const rows=[
+   row('spanning-event','event',{date:'2026-11-29',endDate:'2026-12-02'}),
+   row('journal-a','journal',{date:'2026-12-02',actualStart:'10:00',actualEnd:'11:30'}),
+   row('journal-b','journal',{date:'2026-12-02',actualStart:'11:00',actualEnd:'12:30'}),
+  ]
+  const summary=weeklySummary(rows,'2026-12-06')
+  expect(summary.eventCount).toBe(1)
+  expect(summary.focusMinutes).toBe(150)
+ })
  it('normalizes partial reflections and tracks progress',()=>{expect(normalizeWeeklyReview({biggestWin:'Shipped'})).toMatchObject({biggestWin:'Shipped',challenge:'',lesson:'',nextWeekFocus:''});expect(weeklyReflectionProgress({biggestWin:'Win',challenge:'Friction'})).toBe(50)})
 })
