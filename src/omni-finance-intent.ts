@@ -71,11 +71,11 @@ function resolveCategory(text:string):string {
 function resolveTitle(text:string,transactionType:FinanceTransactionType,category:string):string {
   if(transactionType==='Transfer')return 'Account transfer'
   const pattern=transactionType==='Expense'
-    ? /\\b(?:on|for|towards)\\s+(.+?)(?=\\s+(?:from|using|via|in|dated)\\b|$)/i
-    : /\\b(?:for|as)\\s+(.+?)(?=\\s+(?:from|into|in|on|dated)\\b|$)/i
+    ? /\b(?:on|for|towards)\s+(.+?)(?=\s+(?:from|using|via|in|dated)\b|$)/i
+    : /\b(?:for|as)\s+(.+?)(?=\s+(?:from|into|in|on|dated)\b|$)/i
   const extracted=text.match(pattern)?.[1]?.replace(/[.!?]+$/,'').trim()
   const title=extracted|| (category!=='Other'?category:transactionType)
-  return title.slice(0,64).replace(/^\\w/,letter=>letter.toUpperCase())
+  return title.slice(0,64).replace(/^\w/,letter=>letter.toUpperCase())
 }
 function accountMatches(text:string,accounts:RecordBase[]):RecordBase[] {
   const q=normalize(text)
