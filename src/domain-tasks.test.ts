@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   isConcreteTask, isRecurringTaskMaster, isRecurringSchedulePaused, isTaskActive, normalizeTaskStatus, resetRecurringTaskProgress,
-  summarizeTasks, taskDueDate, taskScheduledDate, taskRecurrenceAnchorDate,
+  summarizeTasks, taskDueDate, taskScheduledDate, taskRecurrenceAnchorDate, type TaskLike,
 } from './domain-tasks'
 
-const task = (id: string, fields: Record<string, unknown> = {}) => ({
+const task = (id: string, fields: Record<string, unknown> = {}): TaskLike => ({
   id, kind: 'task', title: id, status: 'Not started', ...fields,
 })
 
