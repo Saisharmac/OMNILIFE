@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Bot, Check, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import type { RecordBase } from './db'
+import type { AppPage } from './app-navigation'
 import { addRecord, updateRecord, removeRecord, db } from './db'
 
-type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void }
+type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
 type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
 
@@ -12,7 +13,7 @@ const tomorrow = () => { const d = new Date(); d.setDate(d.getDate()+1); return 
 const clean = (s: string) => s.trim().replace(/^(please |jarvis )/i,'').replace(/[.!?]+$/,'')
 const localStyle: React.CSSProperties = { background:'linear-gradient(135deg,rgba(14,165,233,.12),rgba(99,102,241,.10))', border:'1px solid var(--line,#263244)', borderRadius:18, padding:18, marginBottom:14 }
 
-export default function JarvisCommandCentre({ records, ready, onRefresh, onNotice }: Props) {
+export default function JarvisCommandCentre({ records, ready, onRefresh, onNotice, onNavigate }: Props) {
   const [input,setInput]=useState('')
   const [listening,setListening]=useState(false)
   const [voiceSession,setVoiceSession]=useState(false)
@@ -222,6 +223,13 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       if(list.length){awaitingPlanDetails.current=false;setDraft(list);setDraftSource('voice planning follow-up');const response='I captured '+list.length+' item(s) for tomorrow. Review the proposed tasks and approve when ready.';await persistMessage('jarvis',response);say(response);return}
       const response='I did not hear any clear items. Please say the activities, tasks and habits you want to include, separated by commas.';await persistMessage('jarvis',response);say(response);return
     }
+    const navMatch=lower.match(/^(?:please\\s+)?(?:open|go to|show me|switch to|take me to)\\s+(?:my\\s+|the\\s+)?(.+?)$/i)
+    if(navMatch){
+      const destination=navMatch[1].replace(/\\s+/g,' ').trim()
+      const routes:Record<string,AppPage>={home:'home',dashboard:'home',finance:'finance',money:'finance',calendar:'calendar',plan:'calendar',schedule:'calendar',tasks:'tasks','task list':'tasks',ideas:'ideas','idea vault':'ideas',nutrition:'nutrition',food:'nutrition',journal:'journal',insights:'insights',reports:'insights',settings:'settings',more:'more',habits:'habits',templates:'templates',inbox:'inbox','weekly review':'weekly',weekly:'weekly',jarvis:'jarvis','command centre':'jarvis'}
+      const destinationPage=routes[destination]
+      if(destinationPage){onNavigate(destinationPage);const response='Opening '+destination+'.';await persistMessage('jarvis',response);say(response);return}
+    }
     if(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan|what.*tomorrow/i.test(lower)){
       const list=parseTasks(text.replace(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan/ig,''))
       setDraft(list);setDraftSource('local planning');awaitingPlanDetails.current=list.length===0
@@ -362,6 +370,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
         <button className="secondary-btn" onClick={()=>say('JARVIS is ready. What would you like to accomplish?')}><Volume2 size={16}/> Speak</button>
         <button className="secondary-btn" onClick={stopVoice}><VolumeX size={16}/> Stop audio</button>
       </div>
+      <div style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:10}}><button className="secondary-btn" onClick={()=>onNavigate('tasks')}>Tasks</button><button className="secondary-btn" onClick={()=>onNavigate('calendar')}>Plan</button><button className="secondary-btn" onClick={()=>onNavigate('finance')}>Finance</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Nutrition</button><button className="secondary-btn" onClick={()=>onNavigate('insights')}>Insights</button><button className="secondary-btn" onClick={()=>onNavigate('home')}>Home</button></div>
       {(listening||speaking||voiceSession)&&<p className="muted-note" aria-live="polite">{voiceSession?'● Voice session active — JARVIS listens after each reply and stops after five minutes.':listening?'● Listening — speak now':'◖ Speaking — tap Stop audio to interrupt'}</p>}
       {voiceError&&<p role="status" className="muted-note">{voiceError}</p>}
     </section>
