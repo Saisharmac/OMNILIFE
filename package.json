@@ -1,7 +1,7 @@
 {
   "name": "omnilife",
   "private": true,
-  "version": "46.1.0",
+  "version": "47.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

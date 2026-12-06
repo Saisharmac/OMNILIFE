@@ -76,8 +76,16 @@ describe('finance calculations', () => {
 
 describe('tasks, calendar and time', () => {
   it('does not count cancelled tasks in completion percentages', () => {
-    expect(taskProgress([{ status: 'Completed' }, { status: 'In progress' }, { status: 'Cancelled' }]))
+    expect(taskProgress([{ status: 'Completed' }, { status: 'In progress' }, { status: 'Cancelled' }, { status: 'Completed', recurrence: 'Weekly' }]))
       .toEqual({ completed: 1, total: 2, percent: 50 })
+  })
+
+  it('counts a dated recurring seed as the first task while excluding an unanchored schedule rule', () => {
+    expect(taskProgress([
+      { status: 'Completed', recurrence: 'Weekly', date: '2026-12-06' },
+      { status: 'Completed', recurrence: 'Weekly' },
+      { status: 'In progress', recurrenceSource: 'rule-id' },
+    ])).toEqual({ completed: 1, total: 2, percent: 50 })
   })
 
   it('excludes deferred and cancelled items from today priority counts', () => {

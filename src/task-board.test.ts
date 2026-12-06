@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RecordBase } from './db'
-import { compareTasksByDueDate, filterTasksByDateScope, groupTasksByStatus, localDateKey, normalizeTaskStatus, TASK_STATUSES } from './task-board'
+import { compareTasksByDueDate, filterTasksByDateScope, groupTasksByStatus, localDateKey, normalizeTaskStatus, taskDueDate, taskSortDate, TASK_STATUSES } from './task-board'
 
 const task = (id: string, status?: string, fields: Record<string, unknown> = {}): RecordBase => ({
   id, kind: 'task', title: id, status,
@@ -66,6 +66,14 @@ describe('task board grouping and date views', () => {
     expect(filterTasksByDateScope(rows, 'All dates', '2026-12-06')).toHaveLength(3)
   })
 
+  it('keeps a task with an overdue deadline out of Upcoming even if its work block is later', () => {
+    const rows = [
+      task('overdue but scheduled later', 'In progress', { date: '2026-12-05', start: '2026-12-10T11:00' }),
+      task('future and not overdue', 'Not started', { date: '2026-12-10', start: '2026-12-10T12:00' }),
+    ]
+    expect(filterTasksByDateScope(rows, 'Upcoming', '2026-12-06').map(item => item.id)).toEqual(['future and not overdue'])
+  })
+
   it('Overdue excludes completed, cancelled and deferred tasks', () => {
     const rows = [
       task('overdue', 'Not started', { date: '2026-12-01' }),
@@ -78,6 +86,24 @@ describe('task board grouping and date views', () => {
 
   it('uses due date order as the primary list sort', () => {
     expect([task('later', 'Not started', { date: '2026-12-20' }), task('earlier', 'Not started', { date: '2026-12-07' })].sort(compareTasksByDueDate).map(item => item.id)).toEqual(['earlier', 'later'])
+  })
+
+
+  it('sorts same-deadline tasks by scheduled calendar day before time of day', () => {
+    const rows = [
+      task('scheduled later', 'Not started', { date: '2026-12-20', start: '2026-12-15T08:00' }),
+      task('scheduled earlier', 'Not started', { date: '2026-12-20', start: '2026-12-10T14:00' }),
+    ]
+    expect(rows.sort(compareTasksByDueDate).map(item => item.id)).toEqual(['scheduled earlier', 'scheduled later'])
+  })
+
+  it('uses explicit due dates for overdue checks and scheduled dates only as a sort fallback', () => {
+    const scheduledOnly = task('scheduled only', 'Not started', { start: '2026-12-01T11:00' })
+    expect(taskDueDate(scheduledOnly)).toBe('')
+    expect(taskSortDate(scheduledOnly)).toBe('2026-12-01')
+    expect(filterTasksByDateScope([scheduledOnly], 'Overdue', '2026-12-06')).toEqual([])
+    expect([task('later scheduled', 'Not started', { start: '2026-12-10T09:00' }), scheduledOnly]
+      .sort(compareTasksByDueDate).map(item => item.id)).toEqual(['scheduled only', 'later scheduled'])
   })
 
   it('routes only supported task statuses', () => {

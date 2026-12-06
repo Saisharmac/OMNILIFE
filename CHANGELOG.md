@@ -1,3 +1,15 @@
+## 47.0.0 — Task data clarity and accurate completion accounting
+- Separated reusable recurrence rules from task occurrences. The original dated task is the first occurrence and is counted once; each generated future date is a separate work item. An unanchored rule is not counted as a task.
+- Rebuilt task summary metrics: Completed is an absolute count; Open includes unfinished and deferred instances; Upcoming shows future active instances; Overdue uses only an explicit Due date; and the completion rate excludes future-dated instances so the 90-day recurrence forecast does not dilute today's progress.
+- Added a dedicated recurring schedules panel showing cadence, anchor date, generated instance count and the next unfinished occurrence. Paused schedules remain visible for reference but stop generating new occurrences.
+- Clarified task editing and cards: Due date (deadline), Scheduled start/end, Estimated effort, Time spent, Steps, Checklist and Notes are separately labelled and surfaced. Form validation rejects negative effort/time and an end time earlier than the start.
+- Recurring instances start as Not started, with checklist progress and actual time reset so work does not carry over from one date to another. Task Status and the independent Active/Paused Schedule state are separate; pausing stops new generation but preserves existing future instances. Recurrences can anchor from Scheduled start even when no deadline is set; relative due-date offsets and scheduled wall-clock times are preserved.
+- Task search includes descriptions, steps and checklist text; legacy string checklist entries remain readable and editable.
+- Clarified board sorting and overdue logic: deadlines take precedence for ordering, scheduled date is the fallback, and a past scheduled start alone is not an overdue deadline.
+- No IndexedDB schema migration or record deletion. Existing task records, recurrence links, checklist progress and backups are preserved.
+- Added regression coverage for recurring master classification, progress denominator, future occurrences, due-date semantics, status normalization and empty task sets.
+- Updated app version to 47.0.0 and service-worker cache to v63.
+
 ## 46.1.0 — Task board date scopes and due-date ordering
 - Changed Task Board's default date scope to Today so future recurring instances do not crowd today's workflow lanes.
 - Today shows tasks whose scheduled start date is today; future-start tasks remain hidden until their scheduled day.
