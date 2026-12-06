@@ -1,9 +1,9 @@
 import Dexie, { type Table } from 'dexie'
-export type Kind='account'|'transaction'|'investment'|'loan'|'goal'|'budget'|'task'|'event'|'idea'|'food'|'foodEntry'|'journal'|'setting'
+export type Kind='account'|'transaction'|'investment'|'loan'|'goal'|'budget'|'task'|'event'|'idea'|'food'|'foodEntry'|'journal'|'note'|'setting'
 export interface RecordBase {id:string;kind:Kind;title:string;date?:string;createdAt:string;updatedAt:string;[key:string]:any}
 export interface LocalBackup {id:string;scheduledFor:string;createdAt:string;payload:any}
 
-const validKinds = new Set<Kind>(['account','transaction','investment','loan','goal','budget','task','event','idea','food','foodEntry','journal','setting'])
+const validKinds = new Set<Kind>(['account','transaction','investment','loan','goal','budget','task','event','idea','food','foodEntry','journal','note','setting'])
 
 class OmniDB extends Dexie {
   records!: Table<RecordBase,string>
@@ -60,7 +60,7 @@ function isSensitiveSetting(record:RecordBase):boolean {
 export async function exportAll(){
   const all=await db.records.toArray()
   const records=all.filter(record=>!isSensitiveSetting(record))
-  return{app:'OMNILIFE',schemaVersion:3,exportedAt:stamp(),records,excludedSensitiveSettings:all.length-records.length}
+  return{app:'OMNILIFE',schemaVersion:4,exportedAt:stamp(),records,excludedSensitiveSettings:all.length-records.length}
 }
 
 export async function sanitizeStoredBackups(){
@@ -80,7 +80,7 @@ export async function sanitizeStoredBackups(){
 
 export async function importAll(payload:any,mode:'replace'|'merge'){
   if(!payload||payload.app!=='OMNILIFE'||!Array.isArray(payload.records)) throw new Error('This is not a valid OMNILIFE backup.')
-  if(payload.schemaVersion!=null&&(!Number.isInteger(payload.schemaVersion)||payload.schemaVersion<1||payload.schemaVersion>3)) throw new Error('This backup uses an unsupported OMNILIFE data version.')
+  if(payload.schemaVersion!=null&&(!Number.isInteger(payload.schemaVersion)||payload.schemaVersion<1||payload.schemaVersion>4)) throw new Error('This backup uses an unsupported OMNILIFE data version.')
   const seen=new Set<string>()
   for(const record of payload.records){
     if(!record||typeof record.id!=='string'||!record.id||!validKinds.has(record.kind)||typeof record.title!=='string'||!record.title.trim()||!record.createdAt||!record.updatedAt) throw new Error('Backup contains an invalid record.')
