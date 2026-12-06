@@ -100,6 +100,12 @@ describe('task summary accounting', () => {
       upcoming: 1,
       progressDenominator: 5,
       progressCompleted: 2,
+      uniqueTasks: 6,
+      plannedAllocations: 0,
+      dueToday: 0,
+      inProgress: 1,
+      notStarted: 2,
+      plannedToday: 1,
     })
   })
 
@@ -131,10 +137,29 @@ describe('task summary accounting', () => {
     ], '2026-12-06')).toMatchObject({ completed: 1, open: 1, total: 2, percent: 50 })
   })
 
+  it('counts daily plan allocations as workload but not as extra master tasks or completions', () => {
+    const result = summarizeTasks([
+      task('economics-master', { status: 'In progress', date: '2026-12-14', start: '2026-12-07T08:00' }),
+      ...Array.from({ length: 7 }, (_, index) => task(`economics-day-${index + 1}`, {
+        status: index === 0 ? 'Completed' : 'Not started',
+        date: '2026-12-14',
+        start: `2026-12-${String(7 + index).padStart(2, '0')}T08:00`,
+        planAllocation: true,
+        planGroupId: 'economics-master',
+      })),
+    ], '2026-12-07')
+    expect(result).toMatchObject({
+      total: 1, uniqueTasks: 1, completed: 0, open: 1,
+      plannedAllocations: 7, plannedToday: 1, dueToday: 0,
+      progressDenominator: 1, progressCompleted: 0,
+    })
+  })
+
   it('returns zero-safe values for an empty task list', () => {
     expect(summarizeTasks([], '2026-12-06')).toEqual({
       completed: 0, open: 0, active: 0, deferred: 0, cancelled: 0,
       total: 0, percent: 0, overdue: 0, scheduledToday: 0, recurringSchedules: 0, upcoming: 0, progressDenominator: 0, progressCompleted: 0,
+      uniqueTasks: 0, plannedAllocations: 0, dueToday: 0, inProgress: 0, notStarted: 0, plannedToday: 0,
     })
   })
 })
