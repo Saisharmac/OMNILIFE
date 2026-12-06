@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Camera, Search, RefreshCw, Save, Utensils, Sparkles, ShieldCheck } from 'lucide-react'
 import type { RecordBase } from './db'
-import { addRecord } from './db'
+import { addRecord, updateRecord } from './db'
 
 type Food = { name:string; portion:string; quantity:number; unit:string; protein:number; carbs:number; fat:number; fiber:number; sugar:number; micronutrients:Record<string,number|null>; confidence:string; assumptions:string; base?:Record<string,number> }
 type Props = { records:RecordBase[]; onRefresh:()=>Promise<void>; onNotice:(message:string)=>void }
@@ -56,7 +56,20 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
   }catch(e:any){setError(e.message||'Could not analyse the food.')}finally{setBusy(false)}
  }
  function editFood(index:number,patch:Partial<Food>){setFoods(old=>old.map((f,i)=>{if(i!==index)return f;const next={...f,...patch};if(patch.quantity!==undefined)next.quantity=Math.max(0,n(patch.quantity));if(patch.protein!==undefined||patch.carbs!==undefined||patch.fat!==undefined||patch.fiber!==undefined||patch.sugar!==undefined)next.base={protein:n(next.protein),carbs:n(next.carbs),fat:n(next.fat),fiber:n(next.fiber),sugar:n(next.sugar)};return next}))}
- async function logMeal(){if(!foods.length)return;const mealName=dishName.trim()||(source==='search'?foodQuery.trim():foods.map(f=>f.name).join(' + '));for(const f of foods){const v=scaled(f);const d=new Date();await addRecord({kind:'foodEntry',title:f.name,meal:'Other',dishName:mealName,quantity:f.quantity,unit:f.unit||'servings',date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),calories:v.calories,protein:v.protein,carbs:v.carbs,fat:v.fat,fiber:v.fiber,sugar:v.sugar,micronutrients:v.micronutrients,portion:f.portion,confidence:f.confidence,assumptions:f.assumptions,foodType:source==='photo'?'ai-photo-estimate':'ai-food-search',analysisSource:source,estimated:true})}await onRefresh();setFoods([]);setPhoto(null);setError('');onNotice('Reviewed meal logged to your local food diary.')}
+ async function saveAnalysisToLibrary(notify=true){
+  if(!foods.length)return
+  for(const food of foods){
+   const base=food.base||food,energy=macroKcal(n(base.protein),n(base.carbs),n(base.fat))
+   const serving=food.portion||'1 serving'
+   const existing=records.find(item=>item.kind==='food'&&String(item.title||'').trim().toLowerCase()===food.name.trim().toLowerCase()&&String(item.serving||'')===serving)
+   const values={title:food.name,serving,calories:energy,energySource:'macro-derived',protein:n(base.protein),carbs:n(base.carbs),fat:n(base.fat),fiber:n(base.fiber),sugar:n(base.sugar),micronutrients:food.micronutrients||{},source:'gemini-estimate',estimated:true,confidence:food.confidence,assumptions:food.assumptions,pinned:existing?.pinned??true,active:true,category:'AI reviewed food'}
+   if(existing)await updateRecord(existing.id,values)
+   else await addRecord({kind:'food',...values})
+  }
+  await onRefresh()
+  if(notify)onNotice('Reviewed food data saved to your pinned personal food library.')
+ }
+ async function logMeal(){if(!foods.length)return;await saveAnalysisToLibrary(false);const mealName=dishName.trim()||(source==='search'?foodQuery.trim():foods.map(f=>f.name).join(' + '));for(const f of foods){const v=scaled(f);const d=new Date();await addRecord({kind:'foodEntry',title:f.name,meal:'Other',dishName:mealName,quantity:f.quantity,unit:f.unit||'servings',date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),calories:v.calories,protein:v.protein,carbs:v.carbs,fat:v.fat,fiber:v.fiber,sugar:v.sugar,micronutrients:v.micronutrients,portion:f.portion,confidence:f.confidence,assumptions:f.assumptions,foodType:source==='photo'?'ai-photo-estimate':'ai-food-search',analysisSource:source,estimated:true})}await onRefresh();setFoods([]);setPhoto(null);setError('');onNotice('Reviewed meal logged to your local food diary.')}
  return <section style={panel}>
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div><div style={{display:'flex',alignItems:'center',gap:8,color:'#67d8ff',fontSize:11,fontWeight:750,letterSpacing:1.2}}><Sparkles size={16}/> FOOD INTELLIGENCE STUDIO</div><h3 style={{margin:'8px 0 4px'}}>Analyse, correct and log a meal</h3><p className="muted-note">AI nutrition values are estimates. Review every food and serving before it enters your diary.</p></div><ShieldCheck size={21}/></div>
   <p className="muted-note">{String(savedKey.key||'').trim()?'Gemini is configured centrally in Settings.':'Configure Gemini in Settings → AI provider and integrations. Manual meal logging remains available without AI.'}</p>
@@ -73,7 +86,7 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
     <div style={{border:'1px solid #24506a',borderRadius:10,padding:11,marginTop:8}}><b style={{color:'#67d8ff'}}>MACRONUTRIENTS · {v.calories} kcal (calculated from macros)</b><div style={grid}>{[['Protein',v.protein,'g'],['Carbohydrates',v.carbs,'g'],['Fat',v.fat,'g'],['Fibre',v.fiber,'g'],['Sugar',v.sugar,'g']].map(([k,val,u])=><div key={String(k)}><b>{Number(val).toFixed(1)} {u}</b><small style={{display:'block',color:'#94a3b8'}}>{k}</small></div>)}</div></div>
     <div style={{border:'1px solid #334155',borderRadius:10,padding:11,marginTop:8}}><b>MICRONUTRIENTS · estimated when available</b><div style={grid}>{Object.entries(v.micronutrients).map(([k,val])=><div key={k}><b>{val===null?'Unknown':Number(val).toFixed(1)}</b><small style={{display:'block',color:'#94a3b8'}}>{k.replaceAll('_',' ')}</small></div>)}</div></div>
    </article>})}
-   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:14}}><div><b>Meal total · {Math.round(totals.calories)} kcal</b><small style={{display:'block',color:'#94a3b8'}}>P {totals.protein.toFixed(1)}g · C {totals.carbs.toFixed(1)}g · F {totals.fat.toFixed(1)}g</small></div><button className="primary-btn" onClick={()=>void logMeal()}><Utensils size={15}/> Log this meal</button></div>
+   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:14}}><div><b>Meal total · {Math.round(totals.calories)} kcal</b><small style={{display:'block',color:'#94a3b8'}}>P {totals.protein.toFixed(1)}g · C {totals.carbs.toFixed(1)}g · F {totals.fat.toFixed(1)}g</small></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>void saveAnalysisToLibrary(true)}><Save size={15}/> Save to pinned food library</button><button className="primary-btn" onClick={()=>void logMeal()}><Utensils size={15}/> Save to library & log meal</button></div></div>
    {limitations&&<p className="muted-note">{limitations}</p>}
   </div>}
  </section>
