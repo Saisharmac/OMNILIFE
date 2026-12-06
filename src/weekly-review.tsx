@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { CalendarRange, Check, Clock3, Save, Target, Trophy } from 'lucide-react'
 import type { RecordBase } from './db'
+import { taskOccursOnDate } from './domain-calendar'
 export type WeeklyReviewData={biggestWin:string;challenge:string;lesson:string;nextWeekFocus:string}
 export function localDateKey(date:Date):string{return String(date.getFullYear()).padStart(4,'0')+'-'+String(date.getMonth()+1).padStart(2,'0')+'-'+String(date.getDate()).padStart(2,'0')}
 export function weeklyRange(date:string):{start:string;end:string;days:string[]}{
@@ -16,7 +17,14 @@ export function durationMinutes(start:unknown,end:unknown):number{
 const inRange=(date:unknown,start:string,end:string)=>String(date||'')>=start&&String(date||'')<=end
 export function weeklySummary(records:RecordBase[],selectedDate:string){
  const range=weeklyRange(selectedDate)
- const tasks=records.filter(r=>r.kind==='task'&&inRange(r.date,range.start,range.end)),completed=tasks.filter(r=>r.status==='Completed')
+ const allocationRows=records.filter(r=>r.kind==='task'&&(r.planAllocation===true||r.allocationType==='daily'))
+ const allocatedMasterIds=new Set(allocationRows.map(r=>String(r.planGroupId||r.masterTaskId||'')).filter(Boolean))
+ const tasks=records.filter(r=>{
+  if(r.kind!=='task'||r.archived===true)return false
+  if(r.planAllocation===true||r.allocationType==='daily')return inRange(r.allocationDate||r.start||r.date,range.start,range.end)
+  if(allocatedMasterIds.has(r.id))return false
+  return range.days.some(day=>taskOccursOnDate(r,day))
+ }),completed=tasks.filter(r=>r.status==='Completed')
  const events=records.filter(r=>r.kind==='event'&&inRange(r.date,range.start,range.end)),journal=records.filter(r=>r.kind==='journal'&&inRange(r.date,range.start,range.end))
  const focusMinutes=journal.reduce((sum,r)=>sum+durationMinutes(r.actualStart,r.actualEnd),0)
  const habits=records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),ids=new Set(habits.map(r=>r.id))
