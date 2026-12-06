@@ -87,6 +87,13 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Open an item in the existing editor, complete a task, or convert an idea using the existing idea-to-task link flow.
 - The inbox is a derived view of existing records; it creates no duplicate queue entries and adds no storage schema.
 
+## OMNILIFE 10.0 Weekly Review
+
+- Review a Monday-to-Sunday summary for dated tasks, completion, events, journaled actual time and habit check-ins.
+- Inspect daily task completion counts and a weekly task/habit pulse.
+- Save a four-part reflection covering the biggest win, biggest challenge, lesson and next-week focus.
+- Statistics are derived from current local records; the reflection is stored as an existing local setting record. No schema migration.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.

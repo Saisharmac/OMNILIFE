@@ -935,3 +935,42 @@ button{touch-action:manipulation}
  .inbox-actions{flex-direction:column}
  .inbox-actions button{min-width:62px;min-height:35px}
 }
+
+
+/* OMNILIFE 10.0 weekly review and execution summary. */
+.weekly-review{display:grid;gap:13px}
+.weekly-hero{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;background:radial-gradient(ellipse at 90% 0%,rgba(90,143,211,.16),transparent 44%)!important}
+.weekly-hero h2{margin:7px 0;color:#eff7ff;font-size:21px}
+.weekly-hero p{max-width:620px;margin:0;color:#8fa6c0;font-size:11px;line-height:1.55}
+.weekly-date{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid rgba(137,174,211,.17);border-radius:11px;background:rgba(5,14,26,.75);color:#8bdff7;font-size:10px}
+.weekly-date input{max-width:145px;min-height:30px;padding:4px;border:0;background:transparent;color:#e8f4ff;color-scheme:dark}
+.weekly-range{color:#8da6c2;font-size:10px}
+.weekly-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.weekly-metric{display:grid;gap:7px;padding:13px;border:1px solid rgba(141,174,211,.14);border-radius:14px;background:linear-gradient(145deg,rgba(18,32,52,.94),rgba(9,18,31,.97));color:#8ce3fa}
+.weekly-metric b{color:#f0f7ff;font-size:19px}
+.weekly-metric small{color:#8299b5;font-size:9px}
+.weekly-metric .metric-bar{height:5px;border-radius:5px;overflow:hidden;background:rgba(122,151,185,.15)}
+.weekly-metric .metric-bar span{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#55d6ee,#8d99ff)}
+.weekly-insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.weekly-insight{padding:14px;border:1px solid rgba(141,174,211,.14);border-radius:15px;background:linear-gradient(145deg,rgba(16,30,49,.95),rgba(9,17,30,.97))}
+.weekly-insight h3{margin:0 0 11px;color:#eaf4ff;font-size:12px}
+.weekly-day-row{display:grid;grid-template-columns:35px minmax(0,1fr) 28px;align-items:center;gap:8px;margin:8px 0;color:#8ba1bc;font-size:9px}
+.weekly-day-row .bar{height:7px;border-radius:6px;overflow:hidden;background:rgba(122,151,185,.13)}
+.weekly-day-row .bar span{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#4dc9df,#8e8df5)}
+.weekly-day-row b{text-align:right;color:#cbdcf0;font-size:9px}
+.weekly-reflection{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.weekly-field{display:grid;gap:7px;color:#c4d3e7;font-size:10px;font-weight:700}
+.weekly-field textarea{width:100%;min-height:72px;padding:10px 11px;border:1px solid rgba(139,171,209,.19);border-radius:11px;background:rgba(5,14,26,.76);color:#edf5ff;font:inherit;font-size:11px;font-weight:400;line-height:1.5;resize:vertical}
+.weekly-field textarea:focus{outline:0;border-color:rgba(107,231,255,.55);box-shadow:0 0 0 3px rgba(107,231,255,.08)}
+.weekly-save{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.weekly-save p{margin:0;color:#8196b0;font-size:10px}
+.weekly-save button{display:flex;align-items:center;gap:8px}
+@media(max-width:800px){.weekly-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){
+ .weekly-hero{display:grid}
+ .weekly-metrics{gap:7px}
+ .weekly-metric{padding:10px}
+ .weekly-insight-grid,.weekly-reflection{grid-template-columns:1fr}
+ .weekly-save{align-items:stretch;flex-direction:column}
+ .weekly-save button{min-height:44px;justify-content:center}
+}

@@ -23,6 +23,7 @@ const COMMANDS: PaletteCommand[] = [
   { id: 'habits', title: 'Open Habit Tracker', description: 'Check in on daily habits and streaks', terms: 'routine consistency discipline daily check in', group: 'Navigate', action: 'navigate', page: 'habits' },
   { id: 'templates', title: 'Open Task Templates', description: 'Create or launch repeatable task checklists', terms: 'template workflow recurring checklist reusable task', group: 'Navigate', action: 'navigate', page: 'templates' },
   { id: 'inbox', title: 'Open Smart Inbox', description: 'Triage inbox tasks, overdue work and ideas', terms: 'triage due overdue unscheduled ideas queue', group: 'Navigate', action: 'navigate', page: 'inbox' },
+  { id: 'weekly', title: 'Open Weekly Review', description: 'Review weekly execution and set next-week focus', terms: 'weekly planning reflection summary review trends', group: 'Navigate', action: 'navigate', page: 'weekly' },
   { id: 'new-task', title: 'Create task', description: 'Add a task to your local task list', terms: 'new add todo reminder action item', group: 'Create', action: 'create', kind: 'task' },
   { id: 'new-expense', title: 'Log expense', description: 'Record an expense (₹)', terms: 'spend payment bill transaction money', group: 'Create', action: 'create', kind: 'transaction' },
   { id: 'new-event', title: 'Add event', description: 'Schedule an event in Plan', terms: 'appointment meeting calendar', group: 'Create', action: 'create', kind: 'event' },
