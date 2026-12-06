@@ -121,14 +121,14 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   const allocations = concrete.filter(task => task.planAllocation === true || task.allocationType === 'daily')
   const obligations = concrete.filter(task => !allocations.includes(task))
   const uniqueKeys = new Set(obligations.map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || task.id || '')))
-  const completed = concrete.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
-  const cancelled = concrete.filter(task => normalizeTaskStatus(task.status) === 'Cancelled').length
-  const deferred = concrete.filter(task => normalizeTaskStatus(task.status) === 'Deferred').length
-  const activeTasks = concrete.filter(isTaskActive)
-  const inProgress = concrete.filter(task => normalizeTaskStatus(task.status) === 'In progress').length
-  const notStarted = concrete.filter(task => ['Inbox', 'Not started'].includes(normalizeTaskStatus(task.status))).length
+  const completed = obligations.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
+  const cancelled = obligations.filter(task => normalizeTaskStatus(task.status) === 'Cancelled').length
+  const deferred = obligations.filter(task => normalizeTaskStatus(task.status) === 'Deferred').length
+  const activeTasks = obligations.filter(isTaskActive)
+  const inProgress = obligations.filter(task => normalizeTaskStatus(task.status) === 'In progress').length
+  const notStarted = obligations.filter(task => ['Inbox', 'Not started'].includes(normalizeTaskStatus(task.status))).length
   const dueToday = activeTasks.filter(task => taskDueDate(task) === today).length
-  const plannedToday = activeTasks.filter(task => taskScheduledDate(task) === today).length
+  const plannedToday = concrete.filter(task => isTaskActive(task) && taskScheduledDate(task) === today).length
   const active = activeTasks.length
   const total = concrete.length - cancelled
   const overdue = activeTasks.filter(task => {
@@ -136,7 +136,7 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
     return Boolean(due && due < today)
   }).length
   const scheduledToday = activeTasks.filter(task => taskScheduledDate(task) === today).length
-  const dueToDate = concrete.filter(task => {
+  const dueToDate = obligations.filter(task => {
     if (normalizeTaskStatus(task.status) === 'Cancelled') return false
     const scheduled = taskScheduledDate(task)
     const due = taskDueDate(task)
