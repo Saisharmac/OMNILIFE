@@ -40,6 +40,15 @@ describe('OMNI finance action registry integration',()=>{
     expect(result.ok).toBe(false)
     expect(await allRecords('transaction')).toHaveLength(0)
   })
+  it('writes an internal transfer only after explicit approval',async()=>{
+    const now=new Date().toISOString()
+    await db.records.add({id:'account-sbi',kind:'account',title:'SBI Salary',createdAt:now,updatedAt:now})
+    const transfer=draft({transactionType:'Transfer',toAccountId:'account-sbi',toAccountName:'SBI Salary'})
+    const result=await executeFinanceAction(transfer,true)
+    expect(result.ok).toBe(true)
+    expect(await allRecords('transaction')).toHaveLength(1)
+    expect((await allRecords('transaction'))[0]).toMatchObject({transactionType:'Transfer',accountId:'account-hdfc',toAccountId:'account-sbi'})
+  })
   it('refuses a stale or renamed source account',async()=>{
     await db.records.update('account-hdfc',{title:'Renamed account'})
     const result=await executeFinanceAction(draft(),true)
