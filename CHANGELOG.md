@@ -1,3 +1,11 @@
+## 43.0.0 — Adaptive OMNI intelligence core
+- Added a capability catalogue that ranks relevant OMNI workflows and supplies runnable examples instead of a generic unsupported-action message.
+- Reworked Gemini's system prompt around grounded reasoning, relative-date handling, transparent uncertainty, privacy boundaries and explicit action limits.
+- Added opt-in recent-conversation context (last eight messages), separately controlled from the existing local-data categories and included only after request approval.
+- Added robust parsing for fenced or plain-text Gemini responses and regression tests for capability ranking, prompt grounding and response recovery.
+- No IndexedDB schema migration; all personal records and API credentials remain local.
+- Updated app version to 43.0.0 and service-worker cache to v58.
+
 ## 42.2.1 — Banana reference logging and UPI bank parsing
 - Makes `I ate 1 banana` work even with an empty personal food catalogue, using a clearly labelled USDA FoodData Central medium-banana reference (118 g, FDC 173944).
 - On the user's explicit food statement, the shared `nutrition.food.log` action verifies the live serving and macros, stores the reference food in the local catalogue, writes the matching Nutrition diary entry and action audit atomically, and returns an undo token. The five-minute undo removes only the diary entry, not the catalogue food.
