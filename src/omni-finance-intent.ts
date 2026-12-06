@@ -69,10 +69,15 @@ function resolveCategory(text:string):string {
 }
 function accountMatches(text:string,accounts:RecordBase[]):RecordBase[] {
   const q=normalize(text)
-  return accounts.filter(account=>{
+  const exact=accounts.filter(account=>{
     const name=normalize(account.title)
     return name.length>0&&(` ${q} `).includes(` ${name} `)
-  }).sort((a,b)=>normalize(b.title).length-normalize(a.title).length)
+  })
+  if(exact.length)return exact.sort((a,b)=>normalize(b.title).length-normalize(a.title).length)
+  const words=new Set(q.split(' ').filter(Boolean))
+  return accounts.filter(account=>
+    normalize(account.title).split(' ').some(word=>word.length>=3&&words.has(word))
+  ).sort((a,b)=>normalize(b.title).length-normalize(a.title).length)
 }
 
 export function parseFinanceIntent(records:RecordBase[],text:string,today=localDate()):FinanceCapture {
