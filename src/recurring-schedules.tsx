@@ -39,11 +39,15 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
               ? 'Weekly · ' + (schedule.recurrenceDay || 'weekday not set')
               : 'Every ' + String(schedule.recurrence || '—').toLowerCase()
             const startDate = taskScheduledDate(schedule)
+            const startValue = String(schedule.start || '')
+            const endValue = String(schedule.end || '')
+            const timeBlock = startValue.includes('T') ? startValue.slice(11, 16) + (endValue.includes('T') ? '–' + endValue.slice(11, 16) : '') : 'No time block'
             return (
               <article className="task-schedule-row" key={schedule.id}>
                 <div className="task-schedule-main">
                   <b>{schedule.title}</b>
-                  <span>{cadence} · {schedule.priority || 'Medium'} priority · Starts {displayDate(startDate)}</span>
+                  <span>{cadence} · {schedule.priority || 'Medium'} priority</span>
+                  <small>Anchor date: {displayDate(startDate)} · {timeBlock}</small>
                   <small>
                     {generated.length} dated {generated.length === 1 ? 'instance' : 'instances'} generated
                     {next ? ' · Next: ' + displayDate(taskScheduledDate(next)) : ' · No upcoming unfinished instance'}
