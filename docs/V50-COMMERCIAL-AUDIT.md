@@ -17,9 +17,9 @@ Hard constraints retained:
 ## Ten-pass audit
 
 ### Pass 1 — Market positioning and category benchmark
-Compared the product expectations surfaced by Todoist's calendar/filter model, TickTick-style combined task/habit/focus workflows, Sunsama/Motion-style timeboxing, Cronometer's verified nutrient and custom-food model, and MacroFactor's searchable/pinned personal food library and quick-add flow.
+Compared the product expectations surfaced by Todoist's calendar/filter model, TickTick-style combined task/habit/focus workflows, Sunsama/Motion-style timeboxing, Cronometer's custom meals/recipes and nutrient diary, and MacroFactor's searchable/pinned personal food library, custom foods, per-100g/per-100ml basis and create-and-add flow.
 Finding: OMNILIFE has broader module coverage than focused competitors, but it currently makes users navigate too many specialist surfaces to do ordinary actions. The product should borrow their best workflow patterns, not replicate their feature count.
-Evidence: Todoist calendar layouts and future recurrence (official help); Cronometer food logging, custom foods and meals (official product/help); MacroFactor personal food library and create-and-add (official help); USDA FoodData Central data provenance and API documentation.
+Evidence: Todoist calendar layouts and saved filters (official help); Cronometer custom meals/recipes, custom foods and nutrient diary (official product/help); MacroFactor personal food library, favorites, custom foods and serving-basis controls (official help); USDA FoodData Central data provenance and API documentation.
 
 ### Pass 2 — Navigation and cognitive load
 Current mobile shell already has six primary destinations and a More area. NutritionPlus then adds seven additional tabs, including Food Scanner while a separate Food Intelligence Studio is also embedded on the Nutrition page.
@@ -54,8 +54,8 @@ A release is complete only when TypeScript, domain tests, production build and P
 ## V50 scope implemented in this release
 - Consolidate NutritionPlus navigation and remove the duplicate scanner tab (the Food Intelligence Studio remains the single AI analysis surface).
 - Make the personal food catalogue searchable, pinned, detailed and directly loggable.
-- Promote manually entered snacks and reviewed AI food analysis into reusable catalogue entries with source, serving and nutrient metadata.
-- Derive missing calories from available protein/carbohydrate/fat values, while preferring label energy and preserving unknown values.
+- Promote manually entered snacks and reviewed AI food analysis into reusable catalogue entries with source, serving and nutrient metadata. Multi-food AI analyses also produce a pinned meal block linked to its ingredient records for one-tap repeat logging.
+- Derive missing calories from available protein/carbohydrate/fat values, while preferring label energy and preserving unknown values. Partial food/drink/supplement records are marked as incomplete in daily totals rather than presented as fully specified nutrition.
 - Stop asserting every supplement is calorie-free. Store label nutrition per dose and add a nutrition diary entry only when energy/macros are known.
 - Improve deterministic sorting and protect stable ordering.
 - Add regression tests for energy calculations, reusable food flow and sorting.
