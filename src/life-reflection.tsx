@@ -14,7 +14,7 @@ const panel: React.CSSProperties = { position:'fixed', inset:0, zIndex:60, backg
 const card: React.CSSProperties = { width:'min(680px,100%)', maxHeight:'90vh', overflow:'auto', background:'#101a29', border:'1px solid #2b4058', borderRadius:20, padding:20, color:'#e8f0fa', boxShadow:'0 25px 90px #000b' }
 const field: React.CSSProperties = { width:'100%', minHeight:76, resize:'vertical', background:'#0b1320', color:'#f8fafc', border:'1px solid #304158', borderRadius:10, padding:11, font:'inherit', fontSize:13 }
 function chooseQuestions(records: RecordBase[], session: 'morning'|'evening', day: string): Question[] {
-  const allocationRows=records.filter(r=>r.kind==='task'&&(r.planAllocation===true||r.allocationType==='daily')&&r.archived!==true)
+  const allocationRows=records.filter(r=>r.kind==='task'&&(r.planAllocation===true||r.allocationType==='daily')&&r.archived!==true&&String(r.allocationDate||r.start||r.date||'').slice(0,10)===day)
   const allocatedMasterIds=new Set(allocationRows.map(r=>String(r.planGroupId||r.masterTaskId||'')).filter(Boolean))
   const tasks = records.filter(r=>r.kind==='task'&&r.archived!==true&&isTaskActive(r)&&((r.planAllocation===true||r.allocationType==='daily')||!allocatedMasterIds.has(r.id)))
   const overdue = tasks.filter(r=>r.date && r.date<day)
