@@ -20,6 +20,12 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - **Settings:** nutrition targets, validated JSON backup export/import, merge or replace, eight-snapshot local history with restore/delete, Sunday catch-up snapshots, transaction CSV export, compact layout and reduced-motion controls.
 - **PWA:** installable Android-first app, scoped service worker, network-first page updates, cache-first hashed assets and offline app shell after the first successful online load.
 
+## OMNILIFE 3.0 and mobile-app shell
+
+- The six primary destinations live in a fixed bottom navigation bar on phones and a fixed navigation rail on larger screens. The navigation stays outside the screen scroll container; only the active screen scrolls.
+- Android/browser Back closes an open editor, quick-capture sheet or search panel first, then returns through the in-app screen stack. Back on Home keeps OMNILIFE open instead of navigating away.
+- The interface respects phone safe areas and has a restrained motion system with compact-layout and reduced-motion settings.
+
 ## OMNILIFE 3.0 additions
 
 - Offline shell uses network-first navigation so new deployments are picked up when online, and cache-first same-origin assets for offline launches.
@@ -28,6 +34,13 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Deleting all local data clears both records and internal snapshots. Restoring a snapshot replaces records but retains the snapshot history.
 - Loan payoff forecasts are estimates based on manually entered outstanding principal, annual interest and monthly EMI. They are not lender payoff quotes.
 - Focus sessions are saved as Hourly Journal entries and continue to be timed across app reloads until stopped.
+
+## OMNILIFE 4.0 mobile experience
+
+- Rebuilt the app viewport as a fixed full-screen shell with a dedicated, momentum-scrolling content pane.
+- Pinned the primary navigation above the Android gesture/navigation area; the tab bar no longer moves with page content.
+- Added a native-style Back stack and a history guard so Back closes overlays and returns to prior app screens without accidentally leaving OMNILIFE from Home.
+- Refined the visual system with layered midnight surfaces, cyan/violet accents, stronger hierarchy, touch feedback, safe-area spacing and reduced-motion support.
 
 ## Run locally
 
