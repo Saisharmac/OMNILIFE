@@ -42,6 +42,14 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Added a native-style Back stack and a history guard so Back closes overlays and returns to prior app screens without accidentally leaving OMNILIFE from Home.
 - Refined the visual system with layered midnight surfaces, cyan/violet accents, stronger hierarchy, touch feedback, safe-area spacing and reduced-motion support.
 
+## OMNILIFE 5.0 command center
+
+- Open the command palette with the search icon or **Ctrl/⌘ + K** on a keyboard.
+- Navigate to any workspace, create common records, open Quick Capture, toggle the focus session, or create a backup from one searchable surface.
+- Search local record titles, descriptions, notes, categories, dates and statuses. Selecting a record opens its owning workspace.
+- Use **↑ / ↓** and **Enter** to operate the palette without a mouse. Android users can use the same searchable actions with touch.
+- The palette reads the existing IndexedDB records and delegates writes to existing app functions. No database migration, cloud service or external API is introduced.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.

@@ -72,3 +72,13 @@ describe('mobile app shell and Android navigation contract', () => {
     expect(appText).toContain("aria-current={active?'page':undefined}")
   })
 })
+
+
+describe('OMNILIFE command center integration', () => {
+  it('opens the command palette with Ctrl/Cmd+K and mounts it outside the scroll pane', () => {
+    expect(appText).toContain("event.metaKey||event.ctrlKey")
+    expect(appText).toContain('<CommandPalette open={searchOpen}')
+    expect(stylesText).toContain('.command-backdrop{')
+    expect(stylesText).toContain('max-height:86dvh')
+  })
+})

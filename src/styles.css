@@ -679,3 +679,54 @@ button{touch-action:manipulation}
 @media(prefers-reduced-motion:reduce),.motion-reduced{
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+
+
+/* OMNILIFE 5.0 command palette: keyboard-first on desktop, touch-first on Android. */
+.command-backdrop{
+  position:fixed;inset:0;z-index:180;display:flex;align-items:flex-start;justify-content:center;
+  padding:clamp(48px,11vh,112px) 18px 24px;background:rgba(2,7,16,.78);
+  -webkit-backdrop-filter:blur(17px) saturate(1.35);backdrop-filter:blur(17px) saturate(1.35);
+  animation:omni-command-in .16s ease-out both;
+}
+.command-palette{
+  width:min(680px,100%);max-height:min(78dvh,760px);display:flex;flex-direction:column;overflow:hidden;
+  border:1px solid rgba(112,213,255,.31);border-radius:23px;
+  background:radial-gradient(ellipse at 90% 0%,rgba(108,99,230,.17),transparent 42%),linear-gradient(145deg,#14233a,#091321);
+  box-shadow:0 34px 100px rgba(0,0,0,.68),0 0 36px rgba(73,185,235,.13),inset 0 1px rgba(255,255,255,.07);
+}
+.command-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 18px 12px}
+.command-brand{display:flex;align-items:center;gap:11px;min-width:0}
+.command-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;color:#8ceaff;border:1px solid rgba(107,231,255,.25);background:rgba(40,135,177,.16)}
+.command-brand b{display:block;color:#ecf8ff;font-size:11px;letter-spacing:2px}
+.command-brand small{display:block;margin-top:4px;color:#8299b5;font-size:10px}
+.command-close{width:35px;height:35px;flex:0 0 auto}
+.command-input-wrap{display:flex;align-items:center;gap:11px;margin:0 16px 10px;padding:0 13px;min-height:51px;border:1px solid rgba(111,208,244,.3);border-radius:14px;background:rgba(4,12,23,.73);color:#84dff9;box-shadow:0 0 0 3px rgba(88,197,236,.055),inset 0 1px rgba(255,255,255,.035)}
+.command-input-wrap input{width:100%;min-width:0;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;color:#f3f8ff!important;font:inherit;font-size:13px}
+.command-input-wrap input::placeholder{color:#7188a3}
+.command-input-wrap kbd,.command-footer kbd{padding:3px 6px;border:1px solid rgba(145,173,207,.2);border-radius:6px;background:rgba(31,47,70,.7);color:#9eb3cd;font:600 9px/1.4 system-ui}
+.command-results{min-height:110px;overflow-y:auto;overscroll-behavior:contain;padding:1px 10px 10px}
+.command-group{padding:8px 0 3px}
+.command-group-title{padding:3px 9px 7px;color:#6f89a8;font-size:9px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}
+.command-option{width:100%;min-height:54px;display:flex;align-items:center;gap:12px;padding:8px 10px;border:1px solid transparent;border-radius:12px;text-align:left;background:transparent;color:#dce9f8;cursor:pointer;touch-action:manipulation;transition:background .14s ease,border-color .14s ease,transform .14s ease}
+.command-option:hover,.command-option.active{border-color:rgba(104,215,255,.2);background:linear-gradient(100deg,rgba(42,125,163,.2),rgba(86,77,160,.13))}
+.command-option:active{transform:scale(.992)}
+.command-option-icon{width:31px;height:31px;flex:0 0 auto;display:grid;place-items:center;border-radius:10px;color:#79def8;background:rgba(34,119,157,.16)}
+.command-option-icon.record{color:#c0afff;background:rgba(119,91,186,.16)}
+.command-option-copy{min-width:0;flex:1}
+.command-option-copy b{display:block;font-size:12px;color:#edf5ff;line-height:1.3}
+.command-option-copy small{display:block;margin-top:4px;color:#879ab4;font-size:10px;line-height:1.35}
+.command-option-enter{color:#718ba7;opacity:.7;display:grid;place-items:center}
+.command-empty{margin:16px 10px;padding:20px;border:1px dashed rgba(133,169,205,.2);border-radius:12px;color:#8ba0bb;text-align:center;font-size:12px}
+.command-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:11px 17px;border-top:1px solid rgba(143,177,213,.11);background:rgba(5,12,22,.44);color:#7188a5;font-size:9px}
+.command-footer span{display:flex;align-items:center;gap:5px}
+@keyframes omni-command-in{from{opacity:0}to{opacity:1}}
+@media(max-width:650px){
+  .command-backdrop{align-items:flex-end;padding:0 0 env(safe-area-inset-bottom)}
+  .command-palette{width:100%;max-height:86dvh;border-radius:24px 24px 0 0;border-bottom:0}
+  .command-header{padding:16px 16px 12px}
+  .command-input-wrap{min-height:49px;margin:0 12px 8px}
+  .command-results{max-height:calc(86dvh - 155px);padding-left:7px;padding-right:7px}
+  .command-option{min-height:57px;padding:9px 8px}
+  .command-footer{padding:11px 13px calc(12px + env(safe-area-inset-bottom))}
+}
+@media(prefers-reduced-motion:reduce),.motion-reduced{.command-backdrop{animation:none}}
