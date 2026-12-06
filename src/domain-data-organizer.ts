@@ -4,7 +4,7 @@ import { normalizeTaskStatus } from './domain-tasks'
 export type RepairProposal = { id: string; title: string; kind: string; patch: Partial<RecordBase>; reasons: string[] }
 export type OrganizerReport = { scanned: number; repairable: number; duplicateCandidates: number; byKind: Record<string, number>; proposals: RepairProposal[] }
 
-const validDate = (value: unknown): value is string => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(new Date(value + 'T12:00:00').getTime())
+const validDate = (value: unknown): value is string => { if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const parsed = new Date(value + 'T12:00:00'); return !Number.isNaN(parsed.getTime()) && parsed.getFullYear() + '-' + String(parsed.getMonth() + 1).padStart(2, '0') + '-' + String(parsed.getDate()).padStart(2, '0') === value }
 const cleanText = (value: unknown) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value
 
 function uniqueAccountId(records: RecordBase[], label: unknown): string | undefined {
