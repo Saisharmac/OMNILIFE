@@ -86,7 +86,7 @@ export function budgetUsageMinor(budget: PlainRecord, transactions: PlainRecord[
 }
 
 export function taskProgress(tasks: PlainRecord[]): { completed: number; total: number; percent: number } {
-  const trackable = tasks.filter(task => task.status !== 'Cancelled' && !(task.recurrence && task.recurrence !== 'None' && !task.recurrenceSource))
+  const trackable = tasks.filter(task => task.status !== 'Cancelled' && !(task.recurrence && task.recurrence !== 'None' && !task.recurrenceSource && !task.date && !task.start))
   const completed = trackable.filter(task => task.status === 'Completed').length
   return { completed, total: trackable.length, percent: trackable.length ? Math.round(completed / trackable.length * 100) : 0 }
 }
