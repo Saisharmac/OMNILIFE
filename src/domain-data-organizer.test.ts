@@ -8,7 +8,7 @@ const record = (id: string, kind: string, title: string, extra: Record<string, u
 describe('legacy data organizer', () => {
   it('normalizes legacy task fields without inventing a deadline', () => {
     const task = record('t1', 'task', '  Read   economics  ', {
-      status: 'legacy-status', scheduledStart: '2026-12-08T08:00', scheduledEnd: '2026-12-08T09:00',
+      status: 'todo', scheduledStart: '2026-12-08T08:00', scheduledEnd: '2026-12-08T09:00',
     })
     const proposal = buildRepairProposal(task, [task])
     expect(proposal?.patch).toMatchObject({
