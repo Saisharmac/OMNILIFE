@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import {
+  isConcreteTask, isRecurringTaskMaster, isTaskActive, normalizeTaskStatus,
+  summarizeTasks, taskDueDate, taskScheduledDate,
+} from './domain-tasks'
+
+const task = (id: string, fields: Record<string, unknown> = {}) => ({
+  id, kind: 'task', title: id, status: 'Not started', ...fields,
+})
+
+describe('canonical task classification', () => {
+  it('separates recurring schedule definitions from concrete work items', () => {
+    const master = task('weekly master', { recurrence: 'Weekly', recurrenceDay: 'Sunday' })
+    const occurrence = task('Sunday instance', { recurrenceSource: 'weekly-master', date: '2026-12-13' })
+    const oneOff = task('one-off', { date: '2026-12-08' })
+    expect(isRecurringTaskMaster(master)).toBe(true)
+    expect(isConcreteTask(master)).toBe(false)
+    expect(isRecurringTaskMaster(occurrence)).toBe(false)
+    expect(isConcreteTask(occurrence)).toBe(true)
+    expect(isConcreteTask(oneOff)).toBe(true)
+  })
+
+  it('does not treat a scheduled start as a deadline', () => {
+    const scheduledOnly = task('scheduled only', { start: '2026-12-01T11:00' })
+    expect(taskScheduledDate(scheduledOnly)).toBe('2026-12-01')
+    expect(taskDueDate(scheduledOnly)).toBe('')
+    expect(isTaskActive(scheduledOnly)).toBe(true)
+  })
+
+  it('uses the explicit due date as the deadline and start date as the work day', () => {
+    const item = task('separate dates', { date: '2026-12-10', start: '2026-12-08T11:00' })
+    expect(taskScheduledDate(item)).toBe('2026-12-08')
+    expect(taskDueDate(item)).toBe('2026-12-10')
+  })
+
+  it('normalizes legacy or unknown statuses safely', () => {
+    expect(normalizeTaskStatus(undefined)).toBe('Not started')
+    expect(normalizeTaskStatus('Waiting')).toBe('Not started')
+    expect(normalizeTaskStatus('Completed')).toBe('Completed')
+  })
+})
+
+describe('task summary accounting', () => {
+  it('counts concrete task instances once and keeps recurring rules out of completion metrics', () => {
+    const rows = [
+      task('weekly rule', { recurrence: 'Weekly', recurrenceDay: 'Sunday' }),
+      task('completed one-off', { status: 'Completed', date: '2026-12-01' }),
+      task('completed occurrence', { status: 'Completed', recurrenceSource: 'weekly-rule', date: '2026-12-02' }),
+      task('overdue open', { status: 'In progress', date: '2026-12-05' }),
+      task('deferred', { status: 'Deferred', date: '2026-12-04' }),
+      task('cancelled', { status: 'Cancelled', date: '2026-12-03' }),
+      task('today instance', { status: 'Not started', date: '2026-12-12', start: '2026-12-06T11:00', recurrenceSource: 'weekly-rule' }),
+    ]
+    expect(summarizeTasks(rows, '2026-12-06')).toEqual({
+      completed: 2,
+      open: 3,
+      active: 2,
+      deferred: 1,
+      cancelled: 1,
+      total: 5,
+      percent: 40,
+      overdue: 1,
+      scheduledToday: 2,
+      recurringSchedules: 1,
+    })
+  })
+
+  it('excludes cancelled work from the completion denominator but counts deferred as unfinished', () => {
+    expect(summarizeTasks([
+      task('done', { status: 'Completed' }),
+      task('deferred', { status: 'Deferred' }),
+      task('cancelled', { status: 'Cancelled' }),
+    ], '2026-12-06')).toMatchObject({ completed: 1, open: 1, total: 2, percent: 50 })
+  })
+
+  it('returns zero-safe values for an empty task list', () => {
+    expect(summarizeTasks([], '2026-12-06')).toEqual({
+      completed: 0, open: 0, active: 0, deferred: 0, cancelled: 0,
+      total: 0, percent: 0, overdue: 0, scheduledToday: 0, recurringSchedules: 0,
+    })
+  })
+})
