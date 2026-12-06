@@ -1,4 +1,4 @@
-export type RecordSortMode = 'recommended' | 'oldest' | 'newest' | 'title' | 'date-oldest' | 'date-newest' | 'priority' | 'status'
+export type RecordSortMode = 'recommended' | 'default' | 'oldest' | 'newest' | 'title' | 'date-oldest' | 'date-newest' | 'priority' | 'status'
 type SortRecord = { id?: string; kind?: string; title?: string; createdAt?: string; updatedAt?: string; date?: string; start?: string; priority?: string; status?: string; [key: string]: unknown }
 const priorityRank: Record<string, number> = { Urgent: 0, High: 1, Medium: 2, Normal: 2, Low: 3 }
 function compareText(a: unknown, b: unknown): number {
