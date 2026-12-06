@@ -25,6 +25,9 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [checkInAnswer,setCheckInAnswer]=useState('')
   const [aiConsent,setAiConsent]=useState(false)
   const [aiBusy,setAiBusy]=useState(false)
+  const [includeMemory,setIncludeMemory]=useState(false)
+  const [memoryInput,setMemoryInput]=useState('')
+  const [memoryDraft,setMemoryDraft]=useState('')
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const nextCheckAt=useRef(0)
   const active=useRef(true)
@@ -32,6 +35,13 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const tomorrowTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&r.date===tomorrow()&&!['Completed','Cancelled'].includes(r.status||'')),[records])
   const openTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&!['Completed','Cancelled','Deferred'].includes(r.status||'Not started')),[records])
   const habits=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),[records])
+  const memoryItems=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='jarvis-memory-item').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt))),[records])
+  const overdueCount=openTasks.filter(t=>t.date&&t.date<today).length
+  const dueTodayCount=openTasks.filter(t=>t.date===today).length
+  const eventTodayCount=records.filter(r=>r.kind==='event'&&r.date===today).length
+  const pendingHabitCount=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed)).length
+  const briefingText=`Today's briefing. ${overdueCount} overdue tasks, ${dueTodayCount} tasks due today, ${eventTodayCount} events and ${pendingHabitCount} habits awaiting check-in.`
+  const briefingDismissed=records.some(r=>r.kind==='setting'&&r.title===`jarvis-briefing-dismissed-${today}`)
 
   useEffect(()=>{active.current=true;return()=>{active.current=false;recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
   useEffect(()=>{if(!ready)return;const audit=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-action-audit').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt)))[0];if(audit)setLastActionAudit(audit);const history=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-message').sort((a,b)=>String(a.value?.createdAt||a.createdAt).localeCompare(String(b.value?.createdAt||b.createdAt))).slice(-30).map(r=>({role:r.value?.role==='you'?'you' as const:'jarvis' as const,text:String(r.value?.text||'')}));if(history.length)setMessages(history)},[ready])
@@ -94,7 +104,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       recognition.current?.abort()
       const instance=new Speech() as SpeechRecognitionLike
       instance.lang='en-IN';instance.interimResults=false;instance.continuous=false
-      instance.onresult=(event:any)=>{const transcript=String(event.results?.[0]?.[0]?.transcript||'').trim();if(transcript){setInput(transcript);void handle(transcript)}}
+      instance.onresult=(event:any)=>{const transcript=String(event.results?.[0]?.[0]?.transcript||'').trim();if(transcript){setInput(transcript);setAiConsent(false);void handle(transcript)}}
       instance.onerror=(event:any)=>{setListening(false);setVoiceError(event.error==='not-allowed'?'Microphone permission was denied. Allow microphone access in browser site settings, then try again.':`Voice input stopped: ${event.error||'unknown error'}`)}
       instance.onend=()=>setListening(false)
       recognition.current=instance;setVoiceError('');setListening(true);instance.start()
@@ -124,6 +134,16 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const title=clean(text.replace(/^(add|create) task\s*/i,'').replace(/^(for )?(today|tomorrow)\s*/i,''))
       if(title){setDraft([{title,date:/\btoday\b/i.test(text)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}]);setDraftSource('local command');const response='I prepared a task proposal. Review it and approve before I save it.';await persistMessage('jarvis',response);say(response);return}
     }
+    if(/^remember( that)?\s+/i.test(text)){
+      const memory=clean(text.replace(/^remember( that)?\s+/i,''))
+      if(memory){setMemoryDraft(memory);const response='I can save that as a local JARVIS memory. Review it and approve below; it will stay on this device.';await persistMessage('jarvis',response);say(response);return}
+    }
+    if(/what do you remember|search (my )?memory|find (my )?memory/i.test(lower)){
+      const terms=lower.replace(/what do you remember( about)?|search (my )?memory|find (my )?memory/ig,'').trim().split(/\s+/).filter(x=>x.length>2)
+      const matches=memoryItems.filter(m=>!terms.length||terms.some(t=>String(m.value?.text||'').toLowerCase().includes(t)))
+      const response=matches.length?`I found ${matches.length} local memory item(s): ${matches.slice(0,5).map(m=>String(m.value?.text||'')).join('; ')}.`:'I could not find a matching saved memory.'
+      await persistMessage('jarvis',response);say(response);return
+    }
     if(/what.*(tasks|plan|schedule).*(today)|today.*(tasks|plan|schedule)/i.test(lower)){
       const list=openTasks.filter(t=>t.date===today)
       const response=list.length?`You have ${list.length} open task(s) for today: ${list.slice(0,5).map(t=>t.title).join('; ')}.`:'I do not see any open tasks dated today.'
@@ -151,7 +171,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     setInput('');setAiBusy(true);setVoiceError('')
     await persistMessage('you',text)
     try{
-      const prompt='You are JARVIS, a careful personal productivity assistant. Return one JSON object with keys reply (string) and proposedTasks (array). Each proposedTasks item must have title (string), date (YYYY-MM-DD), priority (Low, Medium, High or Urgent). Only propose tasks if the user clearly asks to create, add, schedule or plan tasks; otherwise return an empty array. Resolve today and tomorrow relative to the user local date '+today+'. Do not claim you changed records. Do not create finance, medical or destructive actions. Keep reply concise. User message: '+text
+      const memoryContext=includeMemory?memoryItems.slice(0,5).map(m=>String(m.value?.text||'')).filter(Boolean):[]
+      const prompt='You are JARVIS, a careful personal productivity assistant. Return one JSON object with keys reply (string) and proposedTasks (array). Each proposedTasks item must have title (string), date (YYYY-MM-DD), priority (Low, Medium, High or Urgent). Only propose tasks if the user clearly asks to create, add, schedule or plan tasks; otherwise return an empty array. Resolve today and tomorrow relative to the user local date '+today+'. Do not claim you changed records. Do not create finance, medical or destructive actions. Keep reply concise. User-approved local memory context (may be empty): '+JSON.stringify(memoryContext)+'. User message: '+text
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35,maxOutputTokens:900,responseMimeType:'application/json'}})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
@@ -165,6 +186,15 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       await persistMessage('jarvis',proposed.length?answer+' I prepared a task proposal below. Nothing will be saved until you approve it.':answer);say(answer)
     }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
     finally{setAiBusy(false);setAiConsent(false)}
+  }
+  async function approveMemory(){
+    const text=clean(memoryDraft);if(!text)return
+    await addRecord({kind:'setting',title:'jarvis-memory-item',date:today,value:{text,category:'personal',source:'user-approved',approvedAt:new Date().toISOString()}})
+    setMemoryDraft('');setMemoryInput('');await onRefresh();onNotice('JARVIS saved a local memory on this device.')
+  }
+  async function deleteMemory(item:RecordBase){
+    if(!window.confirm('Delete this local JARVIS memory?'))return
+    await removeRecord(item.id);await onRefresh();onNotice('Local JARVIS memory deleted.')
   }
   async function approvePlan(){
     if(!draft.length)return
@@ -235,11 +265,14 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       <div style={{display:'grid',gap:9,maxHeight:300,overflowY:'auto',padding:'4px 0'}} aria-live="polite">
         {messages.map((m,i)=><div key={i} style={{justifySelf:m.role==='you'?'end':'start',maxWidth:'90%',padding:'10px 13px',borderRadius:14,background:m.role==='you'?'rgba(56,189,248,.13)':'var(--surface,#0b1220)',border:'1px solid var(--line,#263244)'}}><small style={{display:'block',color:'#38bdf8',marginBottom:3}}>{m.role==='you'?'YOU':'JARVIS'}</small>{m.text}</div>)}
       </div>
-      <div style={{display:'flex',gap:8,marginTop:14,flexWrap:'wrap'}}><input aria-label="Message JARVIS" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void send()}} placeholder="Say or type: plan tomorrow…" style={{flex:1,minWidth:0}}/><button className="primary-btn" onClick={()=>void send()} disabled={!input.trim()||aiBusy} aria-label="Send local command"><Send size={16}/> Local</button><button className="secondary-btn" onClick={()=>void askGemini()} disabled={!input.trim()||aiBusy}><Sparkles size={16}/>{aiBusy?'Thinking…':'Ask Gemini'}</button></div>
-      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:10,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending only the message above to Gemini for this request. No OMNILIFE records are attached.</label>
+      <div style={{display:'flex',gap:8,marginTop:14,flexWrap:'wrap'}}><input aria-label="Message JARVIS" value={input} onChange={e=>{setInput(e.target.value);setAiConsent(false)}} onKeyDown={e=>{if(e.key==='Enter')void send()}} placeholder="Say or type: plan tomorrow…" style={{flex:1,minWidth:0}}/><button className="primary-btn" onClick={()=>void send()} disabled={!input.trim()||aiBusy} aria-label="Send local command"><Send size={16}/> Local</button><button className="secondary-btn" onClick={()=>void askGemini()} disabled={!input.trim()||aiBusy}><Sparkles size={16}/>{aiBusy?'Thinking…':'Ask Gemini'}</button></div>
+      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:10,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending the message above to Gemini for this request{includeMemory?' together with up to five saved local memories':' without any local records'}.</label>
+      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeMemory} onChange={e=>{setIncludeMemory(e.target.checked);setAiConsent(false)}}/>Include up to five saved local memories in this Gemini request. Off by default.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
     {draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row"><span className="tag">{d.priority}</span><div className="row-grow"><b>{d.title}</b><small>{d.date}</small></div><button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
+    {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
+    <section className="panel"><div className="panel-title"><div><h3>Local JARVIS memory</h3><p>Save useful preferences or context on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>setMemoryDraft(clean(memoryInput))}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>Proposed memory</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>Approve and remember</button><button className="secondary-btn" onClick={()=>setMemoryDraft('')}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.slice(0,6).map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>JARVIS action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
     {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. JARVIS will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
     <section className="panel"><div className="panel-title"><div><h3>Proactive check-ins</h3><p>Randomised prompts while this app is open and active. Browser background delivery is not guaranteed.</p></div></div>
