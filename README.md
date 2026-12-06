@@ -87,7 +87,16 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Open an item in the existing editor, complete a task, or convert an idea using the existing idea-to-task link flow.
 - The inbox is a derived view of existing records; it creates no duplicate queue entries and adds no storage schema.
 
-## Nutrition & Fitness workspace\n\n- Quick-log coffee, tea, water, common drinks, snacks and custom foods without requiring complete macros. Sugar teaspoons are tracked separately, with sugar-derived carbohydrate and calorie estimates.\n- Create reusable supplement profiles with brand, form, dose, units, label strength, timing and frequency; check off daily doses.\n- Scan a food photo using Gemini after adding an API key in the scanner. The key is saved in local IndexedDB; the selected photo is sent to Google's API only after the user taps Analyse. Review estimated food items, portions, macros and available micronutrients before saving. Estimates can be inaccurate for hidden ingredients, cooking oil and portion sizes.\n- Save height, age, sex and optional waist/neck/hip measurements. BMI is calculated from height and weight; body-fat percentage uses circumference-based US Navy equations when measurements permit, otherwise a rough age/BMI equation. Both are estimates.\n- Set a weight goal and target date, save dated measurements and follow progress locally.\n- These additions use existing local setting and food-entry records; no new IndexedDB store or cloud database is introduced. The Gemini key remains in the browser's local database and is not encrypted by default.\n\n## OMNILIFE 10.0 Weekly Review
+## Nutrition & Fitness workspace
+
+- Quick-log coffee, tea, water, common drinks, snacks and custom foods without requiring complete macros. Sugar teaspoons are tracked separately, with sugar-derived carbohydrate and calorie estimates.
+- Create reusable supplement profiles with brand, form, dose, units, label strength, timing and frequency; check off daily doses.
+- Scan a food photo using Gemini after adding an API key in the scanner. The key is saved in local IndexedDB; the selected photo is sent to Google's API only after the user taps Analyse. Review estimated food items, portions, macros and available micronutrients before saving. Estimates can be inaccurate for hidden ingredients, cooking oil and portion sizes.
+- Save height, age, sex and optional waist/neck/hip measurements. BMI is calculated from height and weight; body-fat percentage uses circumference-based US Navy equations when measurements permit, otherwise a rough age/BMI equation. Both are estimates.
+- Set a weight goal and target date, save dated measurements and follow progress locally.
+- These additions use existing local setting and food-entry records; no new IndexedDB store or cloud database is introduced. The Gemini key remains in the browser's local database and is not encrypted by default.
+
+## OMNILIFE 10.0 Weekly Review
 
 - Review a Monday-to-Sunday summary for dated tasks, completion, events, journaled actual time and habit check-ins.
 - Inspect daily task completion counts and a weekly task/habit pulse.
