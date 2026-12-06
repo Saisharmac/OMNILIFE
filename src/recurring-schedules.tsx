@@ -52,7 +52,7 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
                     {generated.length} future {generated.length === 1 ? 'instance' : 'instances'} generated
                     {next ? ' · Next: ' + displayDate(taskScheduledDate(next)) : ' · No upcoming unfinished instance'}
                   </small>
-                  {paused && <small className="task-schedule-cancelled">Paused schedule · no new instances will be generated</small>}
+                  {paused ? <small className="task-schedule-cancelled">Paused schedule · no new instances will be generated; existing instances remain</small> : <small className="task-schedule-active">Active schedule · future instances continue to generate</small>}
                 </div>
                 <button className="secondary-btn" type="button" onClick={() => onEdit(schedule)}>Edit schedule</button>
               </article>
