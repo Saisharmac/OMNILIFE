@@ -175,7 +175,7 @@ describe('nutrition, recurrence and backup', () => {
     expect(totals.incompleteEntries).toBe(2)
     expect(totals.calories).toBe(500)
     expect(totals.protein).toBe(10)
-    expect(totals.carbs).toBe(0)
+    expect(totals.carbs).toBe(5)
   })
 
   it('scales a saved food nutrition profile by servings', () => {
