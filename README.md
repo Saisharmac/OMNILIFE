@@ -1,5 +1,7 @@
 # OMNILIFE — Personal Command Center
 
+**Release 50.0.0 — Commercial completion milestone.**
+
 OMNILIFE is an Android-first, local-first Progressive Web App. GitHub Pages hosts the static application; personal records are stored in IndexedDB in the browser on the device.
 
 ## Navigation
@@ -14,7 +16,7 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - **Plan:** year, month, week, day and hourly views. Multi-day events and scheduled task ranges appear on the dates they cover. Recurring templates can be generated with duplicate protection.
 - **Tasks:** due dates, scheduled times, status, priority, estimated/actual minutes, subtasks, checklists, task completion/reopening, filters, overdue counts and completion progress excluding cancelled tasks.
 - **Idea Vault:** capture, search, categorize, prioritize, archive and convert an idea into a linked task. Converted ideas are protected from duplicate conversion.
-- **Nutrition:** custom food library, meal diary, macros, fiber/sugar, hydration, supplements, body measurements, BMI/body-fat estimates and weight goals. The Food Intelligence Studio supports photo-based multi-item identification, dish naming, editable food names, portion/quantity correction, reanalysis, food-name search without a photo, macro/micronutrient panels, macro-derived calorie recalculation and explicit meal logging. Gemini calls require the user's local API key and per-analysis approval. Estimates are not laboratory values or medical measurements.
+- **Nutrition:** a five-workspace Food, Library, Supplements, Activity and Progress flow; searchable pinned food catalogue; repeat logging; macros, fiber/sugar, hydration, supplements, body measurements and goals. Food Intelligence Studio supports photo and food-name analysis with editable portions, nutrient details and save-to-library. Gemini calls require the user's local API key and per-analysis approval. Estimates are not laboratory values or medical measurements.
 - **Life Reflection:** adaptive text-based morning and evening conversations, triggered on app opening (morning on the first opening of the day; evening during the user's 3–4 AM wind-down window). Prompts adapt to local tasks, calendar, meals, time journal and previous reflections. Answers are stored as local setting records; browser limitations mean this is an app-open trigger, not a guaranteed background alarm.
 - **Cross-segment AI:** command-centre observations combine finance, productivity, nutrition and fitness aggregates. Optional Gemini analysis requires an explicit approval each time and sends aggregate figures only; names, notes, journal answers and individual transactions are excluded. Generated insight and an audit record are saved locally.
 - **AI governance:** the user's selected default is autonomous mode with approval for sensitive actions. Current V10 AI functionality is insight generation and reflection support; it does not execute trades, payments, or destructive record changes.
@@ -92,8 +94,11 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 
 ## Nutrition & Fitness workspace
 
-- Quick-log coffee, tea, water, common drinks, snacks and custom foods without requiring complete macros. Sugar teaspoons are tracked separately, with sugar-derived carbohydrate and calorie estimates.
-- Create reusable supplement profiles with brand, form, dose, units, label strength, timing and frequency; check off daily doses.
+The V50 ten-pass commercial audit is documented in `docs/V50-COMMERCIAL-AUDIT.md`.
+
+- Quick-log coffee, tea, water and drinks; snack capture saves a reusable pinned food profile and a diary entry. Custom foods require label calories or at least one macro so energy can be calculated rather than silently recorded as zero.
+- Search, pin, inspect, edit and re-log personal food-library items. Reviewed AI foods preserve serving basis, source, confidence, assumptions and available micronutrients.
+- Supplement profiles capture label calories and per-dose protein/carbohydrate/fat. Label calories take priority; missing calories are estimated from available macros using 4/4/9 kcal per gram. Unknown values remain unknown, not zero. OMNI-approved supplement logging shares the same calculation.
 - Scan a food photo using Gemini after adding an API key in the scanner. The key is saved in local IndexedDB; the selected photo is sent to Google's API only after the user taps Analyse. Review estimated food items, portions, macros and available micronutrients before saving. Estimates can be inaccurate for hidden ingredients, cooking oil and portion sizes.
 - Save height, age, sex and optional waist/neck/hip measurements. BMI is calculated from height and weight; body-fat percentage uses circumference-based US Navy equations when measurements permit, otherwise a rough age/BMI equation. Both are estimates.
 - Set a weight goal and target date, save dated measurements and follow progress locally.
