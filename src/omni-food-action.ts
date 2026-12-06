@@ -30,7 +30,7 @@ function registerFoodActions():void {
         const foodId=String(input.foodId),foodName=String(input.foodName),quantity=Number(input.quantity)
         const sourceText=String(input.sourceText),date=String(input.date)
         const macros={calories:Number(input.calories),protein:Number(input.protein),carbs:Number(input.carbs),fat:Number(input.fat),fiber:Number(input.fiber),sugar:Number(input.sugar)}
-        let recordId='',auditId='',duplicateId='',validationError=''
+        let recordId='',auditId='',duplicateId='',validationError='',savedFoodId=foodId,referenceFood=false
         try{
           await db.transaction('rw',db.records,async()=>{
             const localRecords=await db.records.toArray()
@@ -41,6 +41,21 @@ function registerFoodActions():void {
               validationError='The saved food catalogue changed or this serving can no longer be verified. Nothing was logged; repeat the command after reviewing Nutrition.'
               return
             }
+            savedFoodId=foodId
+            if(rechecked.food.source==='usda-reference'){
+              referenceFood=true
+              const existingReference=await db.records.where('kind').equals('food').filter(record=>
+                record.source==='usda-reference'&&record.referenceId===rechecked.food.referenceId&&record.serving===rechecked.food.serving
+              ).first()
+              const reference=existingReference||await addRecord({
+                kind:'food',title:foodName,brand:String(rechecked.food.brand||'Generic · USDA FoodData Central'),
+                serving:String(rechecked.food.serving||''),calories:macros.calories/quantity,
+                protein:macros.protein/quantity,carbs:macros.carbs/quantity,
+                fat:macros.fat/quantity,fiber:macros.fiber/quantity,sugar:macros.sugar/quantity,
+                source:'usda-reference',referenceId:String(rechecked.food.referenceId||'FDC 173944'),active:true
+              })
+              savedFoodId=reference.id
+            }
             const duplicate=await db.records.where('kind').equals('foodEntry').filter(record=>
               record.idempotencyKey===context.idempotencyKey&&
               Date.now()-new Date(record.createdAt).getTime()<60000
@@ -48,14 +63,17 @@ function registerFoodActions():void {
             if(duplicate){duplicateId=duplicate.id;return}
             const note='Captured by OMNI from: '+sourceText
             const saved=await addRecord({
-              kind:'foodEntry',title:foodName,date,meal:'Other',quantity,unit:'pieces',foodId,
+              kind:'foodEntry',title:foodName,date,meal:'Other',quantity,unit:'pieces',foodId:savedFoodId,
               calories:macros.calories,protein:macros.protein,carbs:macros.carbs,
               fat:macros.fat,fiber:macros.fiber,sugar:macros.sugar,
+              nutritionSource:String(rechecked.food.source||'catalogue'),
+              ...(rechecked.food.referenceId?{referenceId:rechecked.food.referenceId}:{}),
+              serving:String(rechecked.food.serving||''),
               notes:note,source:'omni-approved-natural-language',idempotencyKey:context.idempotencyKey
             })
             recordId=saved.id
             const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date,value:{
-              operation:'nutrition_food_log_create',recordId,foodId,foodName,quantity,unit:'pieces',
+              operation:'nutrition_food_log_create',recordId,foodId:savedFoodId,foodName,quantity,unit:'pieces',
               macros,sourceText,initiatedAt:context.initiatedAt,approvedAt:new Date().toISOString(),
               idempotencyKey:context.idempotencyKey,confirmed:context.confirmed,
               confirmationPolicy:'undo-window',handler:CREATE_ID
@@ -65,10 +83,17 @@ function registerFoodActions():void {
           if(validationError)return {ok:false,message:validationError}
           if(duplicateId)return {ok:false,message:'This same food statement was already logged in the last minute. No duplicate was created.'}
           const saved=await db.records.get(recordId),audit=await db.records.get(auditId)
-          if(!saved||saved.kind!=='foodEntry'||saved.foodId!==foodId||
+          if(!saved||saved.kind!=='foodEntry'||saved.foodId!==savedFoodId||
             Number(saved.calories)!==macros.calories||Number(saved.quantity)!==quantity||
-            !audit||audit.value?.recordId!==recordId||audit.value?.operation!=='nutrition_food_log_create'){
+            !audit||audit.value?.recordId!==recordId||audit.value?.foodId!==savedFoodId||
+            audit.value?.operation!=='nutrition_food_log_create'){
             throw new Error('The food entry and action receipt could not both be verified after saving.')
+          }
+          if(referenceFood){
+            const savedReference=await db.records.get(savedFoodId)
+            if(!savedReference||savedReference.kind!=='food'||savedReference.source!=='usda-reference'){
+              throw new Error('The reference food was not saved in the local catalogue.')
+            }
           }
           return {ok:true,message:'Food entry saved and verified.',recordIds:[recordId,auditId],undoToken:recordId}
         }catch(error){
@@ -122,7 +147,8 @@ function registerFoodActions():void {
 
 export async function executeFoodCapture(food:ReadyFood,date:string):Promise<OmniActionResult>{
   registerFoodActions()
-  const idempotencyKey=['food',date,food.food.id,String(food.quantity),food.sourceText.trim().toLowerCase()].join('|')
+  const stableFoodId=String(food.food.referenceId||food.food.id)
+  const idempotencyKey=['food',date,stableFoodId,String(food.quantity),food.sourceText.trim().toLowerCase()].join('|')
   return omniActionRegistry.execute(CREATE_ID,{
     foodId:food.food.id,foodName:food.food.title,quantity:food.quantity,unit:food.unit,
     calories:food.macros.calories,protein:food.macros.protein,carbs:food.macros.carbs,

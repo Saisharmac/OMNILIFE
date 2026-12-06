@@ -10,6 +10,27 @@ describe('OMNI finance intent',()=>{
     expect(r.status).toBe('ready')
     if(r.status==='ready')expect(r.draft).toMatchObject({transactionType:'Expense',title:'Groceries',amount:250,amountMinor:25000,accountId:'a1',accountName:'HDFC Savings',category:'Food',date:'2026-12-06'})
   })
+  it('parses the reported 10rs UPI Indus Bank expense',()=>{
+    const records=[account('indus','Indus Bank'),...base]
+    const r=parseFinanceIntent(records,'I spent 10rs on food from UPI Indus Bank','2026-12-06')
+    expect(r.status).toBe('ready')
+    if(r.status==='ready')expect(r.draft).toMatchObject({
+      transactionType:'Expense',title:'Food',amount:10,amountMinor:1000,
+      accountId:'indus',accountName:'Indus Bank',paymentMethod:'UPI',category:'Food'
+    })
+  })
+  it('matches the shorthand Indus name to one saved IndusInd account',()=>{
+    const records=[account('indus','IndusInd Bank Savings'),...base]
+    const r=parseFinanceIntent(records,'I spent 10rs on food from UPI Indus Bank','2026-12-06')
+    expect(r.status).toBe('ready')
+    if(r.status==='ready')expect(r.draft.accountId).toBe('indus')
+  })
+  it('asks which Indus account when savings and current accounts both match',()=>{
+    const records=[account('indus-savings','IndusInd Bank Savings'),account('indus-current','IndusInd Bank Current')]
+    expect(parseFinanceIntent(records,'I spent 10rs on food from UPI Indus Bank','2026-12-06')).toMatchObject({
+      status:'missing',missing:['account (ambiguous)'],choices:['IndusInd Bank Savings','IndusInd Bank Current']
+    })
+  })
   it('prepares income from an explicit account',()=>{
     const r=parseFinanceIntent(base,'I received 50000 rupees salary in SBI Salary','2026-12-06')
     expect(r.status).toBe('ready')
