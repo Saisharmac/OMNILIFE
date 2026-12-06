@@ -397,7 +397,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35,maxOutputTokens:900,responseMimeType:'application/json'}})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
-      const raw=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\\n').trim()
+      const raw=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
       if(!raw)throw new Error('Gemini returned an empty response.')
       let parsed:any
       try{parsed=JSON.parse(raw)}catch{parsed={reply:raw,proposedTasks:[]}}
