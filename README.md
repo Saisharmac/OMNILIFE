@@ -65,6 +65,14 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Daily reviews are stored as existing local `setting` records. No new database table, migration or cloud service is introduced.
 - Open Daily Review from **More** or the command palette.
 
+## OMNILIFE 7.0 habit tracker
+
+- Create daily habits and mark them complete for the selected date.
+- View current streaks, seven-day completion history and consistency percentages.
+- Archive habits without deleting their history.
+- Habit definitions and check-ins use existing local `setting` records, so backups remain compatible and no new database store is required.
+- Open Habit Tracker from **More** or the command palette.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.
