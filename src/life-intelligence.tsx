@@ -4,12 +4,12 @@ import type { RecordBase } from './db'
 import { addRecord } from './db'
 import { summarizeFinance } from './domain-finance'
 
-type Props={records:RecordBase[];onNotice:(message:string)=>void}
+type Props={records:RecordBase[];onNotice:(message:string)=>void;onRefresh:()=>Promise<void>}
 const panel:React.CSSProperties={background:'var(--panel,#111827)',border:'1px solid var(--line,#263244)',borderRadius:16,padding:16,marginBottom:14}
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 const localSetting=(records:RecordBase[],title:string)=>records.find(r=>r.kind==='setting'&&r.title===title)
-export default function LifeIntelligence({records,onNotice}:Props){
+export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
  const [consent,setConsent]=useState(false)
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
@@ -68,7 +68,7 @@ export default function LifeIntelligence({records,onNotice}:Props){
  }
  const prior=localSetting(records,'ai-insight-'+summary.day)?.value?.text
  return <section style={panel}>
-  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><div><div style={{display:'flex',alignItems:'center',gap:8,color:'#67d8ff',fontSize:11,letterSpacing:1.3,fontWeight:750}}><BrainCircuit size={16}/> OMNILIFE INTELLIGENCE</div><h3 style={{margin:'8px 0 4px'}}>Insights across your life</h3><p className="muted-note">Local analysis runs on this device. Gemini receives only aggregated figures after you approve.</p></div><Sparkles size={21}/></div>
+  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:10,flexWrap:'wrap'}}><div><div style={{display:'flex',alignItems:'center',gap:8,color:'#67d8ff',fontSize:11,letterSpacing:1.3,fontWeight:750}}><BrainCircuit size={16}/> OMNILIFE INTELLIGENCE</div><h3 style={{margin:'8px 0 4px'}}>Insights across your life</h3><p className="muted-note">Autonomous insight mode · sensitive actions require approval. Local analysis stays here; Gemini receives only approved aggregate figures.</p></div><Sparkles size={21}/></div>
   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:9,marginTop:12}}>
    <div className="nutrition-plus-stat"><b>₹{Math.round(summary.netWorth).toLocaleString('en-IN')}</b><small>Estimated net worth</small></div>
    <div className="nutrition-plus-stat"><b>{summary.overdue}</b><small>Overdue tasks</small></div>
