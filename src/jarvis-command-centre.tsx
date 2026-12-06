@@ -60,6 +60,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [includeNutrition,setIncludeNutrition]=useState(false)
   const [includeConversation,setIncludeConversation]=useState(false)
   const [allowLocalLookup,setAllowLocalLookup]=useState(false)
+  const approvedLookupCategories:OmniLocalSearchCategory[]=[...(includeProductivity?['productivity' as const]:[]),...(includeFinance?['finance' as const]:[]),...(includeNutrition?['nutrition' as const]:[]),...(includeMemory?['memories' as const]:[])]
   const [agentMode,setAgentMode]=useState('General')
   const [memoryInput,setMemoryInput]=useState('')
   const [memoryDraft,setMemoryDraft]=useState('')
@@ -481,13 +482,12 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       if(includeProductivity)approvedContext.productivity={openTasks:openTasks.length,overdueTasks:overdueCount,tasksDueToday:dueTodayCount,eventsToday:eventTodayCount,pendingHabits:pendingHabitCount}
       if(includeFinance){const month=today.slice(0,7);const tx=records.filter(r=>r.kind==='transaction'&&String(r.date||'').slice(0,7)===month);approvedContext.financeAggregate={month,income:tx.filter(r=>r.transactionType==='Income').reduce((s,r)=>s+Number(r.amount||0),0),expenses:tx.filter(r=>r.transactionType==='Expense').reduce((s,r)=>s+Number(r.amount||0),0),currency:'INR'}}
       if(includeNutrition){const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===today);approvedContext.nutritionAggregate={date:today,loggedMeals:meals.length,calories:meals.reduce((s,r)=>s+Number(r.calories||0),0),proteinGrams:meals.reduce((s,r)=>s+Number(r.protein||0),0),carbsGrams:meals.reduce((s,r)=>s+Number(r.carbs||0),0),fatGrams:meals.reduce((s,r)=>s+Number(r.fat||0),0)}}
-      const approvedLookupCategories:OmniLocalSearchCategory[]=[...(includeProductivity?['productivity' as const]:[]),...(includeFinance?['finance' as const]:[]),...(includeNutrition?['nutrition' as const]:[]),...(includeMemory?['memories' as const]:[])]
       const localLookupEnabled=allowLocalLookup&&approvedLookupCategories.length>0
       const prompt=buildOmniGeminiPrompt({today,specialist:agentMode,context:approvedContext,userMessage:text,recentConversation:includeConversation?messages.slice(-8):undefined})+(localLookupEnabled?'\\n\\nREAD-ONLY TOOL PERMISSION: You may call search_local_records only for these user-approved categories: '+approvedLookupCategories.join(', ')+'. The tool returns up to five redacted local summaries. Use results as evidence, cite the category in plain language, and never claim to have changed any record.':'\\n\\nNo local record search tool is available for this request. Do not claim to have searched local records.')
-      const apiUrl='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key)
+      const apiUrl='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent'
       const contents:any[]=[{role:'user',parts:[{text:prompt}]}]
       const requestGemini=async(withTools:boolean)=>{
-        const response=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents,...(withTools?{tools:[omniLocalToolDeclaration(approvedLookupCategories)]}:{}),generationConfig:{temperature:0.3,maxOutputTokens:1400}})})
+        const response=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents,...(withTools?{tools:[omniLocalToolDeclaration(approvedLookupCategories)]}:{}),generationConfig:{temperature:0.3,maxOutputTokens:1400}})})
         const payload=await response.json()
         if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
         return payload
