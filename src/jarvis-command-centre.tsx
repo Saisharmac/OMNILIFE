@@ -34,7 +34,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const evaluate=async()=>{
       if(stopped||document.visibilityState==='hidden'||checkIn)return
       const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{}
-      if(pref.paused||!pref.proactiveEnabled)return
+      if(pref.paused||pref.proactiveEnabled===false)return
       const hour=new Date().getHours()
       const start=Number(pref.windowStart??9),end=Number(pref.windowEnd??21)
       if(hour<start||hour>=end)return
@@ -42,7 +42,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const saved=records.find(r=>r.kind==='setting'&&r.title===key)
       const due=Number(saved?.value?.at||0)
       if(due&&Date.now()<due)return
-      const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
+      const snooze=records.find(r=>r.kind==='setting'&&r.title==='jarvis-checkin-snooze')?.value?.until\n      if(snooze&&Date.now()<new Date(snooze).getTime())return\n      const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
       const dayHabits=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed))
       const pick=candidates[0]||null
       if(pick){setCheckIn(pick);setCheckInAnswer('');await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:pick.id,shownAt:new Date().toISOString()}})}
@@ -141,7 +141,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const response=answer==='Done'?'Good work. I have recorded that completion.':answer==='Partly done'?'Progress noted. You can finish it later.':'Understood. I left it open; we can reschedule it during your review.'
     await persistMessage('jarvis',response);say(response);setCheckIn(null);await onRefresh()
   }
-  async function dismissCheckIn(){setCheckIn(null);await addRecord({kind:'setting',title:'jarvis-checkin-snooze',date:today,value:{until:new Date(Date.now()+45*60000).toISOString()}});onNotice('JARVIS check-in snoozed.')}
+  async function dismissCheckIn(){setCheckIn(null);await addRecord({kind:'setting',title:'jarvis-checkin-snooze',date:today,value:{until:new Date(Date.now()+45*60000).toISOString()}});await onRefresh();onNotice('JARVIS check-in snoozed.')}
   async function savePreference(key:string,value:any){
     const old=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')
     const next={proactiveEnabled:true,windowStart:9,windowEnd:21,minIntervalMinutes:75,randomRangeMinutes:75,...old?.value,[key]:value}
