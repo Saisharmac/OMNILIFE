@@ -1,3 +1,13 @@
+## 41.0.0 — Account-aware OMNI Finance foundation
+- Added deterministic natural-language parsing for local income, expense and internal-transfer proposals using existing saved account records only.
+- Captures a concise transaction description, amount in integer paise, category, local date, and exact saved account IDs; recognizes selected categories and supports local “yesterday”/ISO dates.
+- Requires an explicit amount and saved account matches; shortened shared account names produce choices, while missing/ambiguous values request clarification. Invalid calendar dates are rejected.
+- Routes every financial write through the shared `OmniActionRegistry` action `finance.transaction.create` with explicit confirmation, field validation, live account-name checks, and a no-write-until-confirmed policy.
+- Creates the transaction and local action audit atomically, performs a five-minute idempotency check, and verifies both records before reporting success. Internal transfers update only the OMNILIFE ledger, never a real bank account.
+- Added local read-only finance summaries for monthly income/expenses, cash flow, estimated net worth, account balances, outstanding loans, EMI totals and current-month budgets.
+- Added parser and registry integration tests for income, expenses, transfers, missing/ambiguous accounts, malformed dates, explicit confirmation, stale accounts, duplicates and verified audit writes. No IndexedDB schema migration.
+- Updated app version to 41.0.0 and service-worker cache to v51.
+
 ## 40.1.0 — Natural-language singular food capture hotfix
 - Fixed the OMNI food-command dispatcher so ordinary statements such as “I ate banana” reach the Nutrition capture workflow instead of falling through to generic conversation.
 - Treats a singular food phrase (including “a banana”) as one saved catalogue serving only when the catalogue confirms a countable serving.
