@@ -1,3 +1,12 @@
+## 49.0.0 — Multi-day task planning and daily execution
+- Added optional inclusive plan start/end dates, daily effort and daily start time to task records; due dates remain independent deadlines.
+- Multi-day plans generate one independently editable allocation per date, with daily status and actual minutes.
+- Editing a plan is idempotent: existing allocations retain IDs, completion state and logged time; newly covered dates are added and removed dates are archived rather than deleted.
+- Added a Tasks workspace panel with per-day status controls, actual-minute tracking, progress summaries and archived-day review.
+- Archived allocations are excluded from active workload metrics and calendar views while remaining stored for recovery.
+- Added regression tests for date validation, inclusive generation, progress preservation, reactivation and safe archiving. No IndexedDB schema migration.
+- Updated app version to 49.0.0 and service-worker cache to v65.
+
 ## 48.0.0 — Global data organizer and legacy workspace controls
 - Added a persistent Arrange data action across every app section, plus contextual Arrange and sorting controls on record workspaces.
 - Added global sorting by recent/oldest creation, record date, title, status and task priority without mutating stored data.
