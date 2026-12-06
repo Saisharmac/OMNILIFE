@@ -276,7 +276,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     if(financeCapture.status==='ready'){
       setFinanceDraft(financeCapture.draft)
       const draft=financeCapture.draft
-      const response='I prepared a '+draft.transactionType.toLowerCase()+' proposal for '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(draft.amount)+'. '+(draft.transactionType==='Transfer'?'From '+draft.accountName+' to '+draft.toAccountName+'.':'Account: '+draft.accountName+'.')+' Category: '+draft.category+'. Date: '+draft.date+'. Review the details and explicitly confirm before I write the local Finance record.'
+      const response='I prepared a '+draft.transactionType.toLowerCase()+' proposal for '+draft.title+' · '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(draft.amount)+'. '+(draft.transactionType==='Transfer'?'From '+draft.accountName+' to '+draft.toAccountName+'.':'Account: '+draft.accountName+'.')+' Category: '+draft.category+'. Date: '+draft.date+'. Review the details and explicitly confirm before I write the local Finance record.'
       await persistMessage('jarvis',response);say(response);return
     }
     if(financeCapture.status==='missing'){
@@ -611,7 +611,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     </section>
     {financeDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
       <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed {financeDraft.transactionType.toLowerCase()}</h3><p>No Finance record has been written yet.</p></div></div>
-      <div className="compact-row"><div className="row-grow"><b>₹{financeDraft.amount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>{financeDraft.transactionType} · {financeDraft.date} · {financeDraft.category}</small><small>{financeDraft.transactionType==='Transfer'?'From: '+financeDraft.accountName+' → To: '+financeDraft.toAccountName:'Account: '+financeDraft.accountName}</small><small>Source: {financeDraft.sourceText}</small></div></div>
+      <div className="compact-row"><div className="row-grow"><b>{financeDraft.title} · ₹{financeDraft.amount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>{financeDraft.transactionType} · {financeDraft.date} · {financeDraft.category}</small><small>{financeDraft.transactionType==='Transfer'?'From: '+financeDraft.accountName+' → To: '+financeDraft.toAccountName:'Account: '+financeDraft.accountName}</small><small>Source: {financeDraft.sourceText}</small></div></div>
       {financeDraft.transactionType==='Transfer'&&<p className="muted-note">This is an internal OMNILIFE ledger entry only. It does not initiate a bank transfer or payment.</p>}
       {financeDraft.category==='Other'&&<p className="muted-note">No explicit category was recognized; the proposal uses the app’s existing “Other” category.</p>}
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveFinanceAction()}><ShieldCheck size={15}/> Confirm and save</button><button className="secondary-btn" onClick={()=>setFinanceDraft(null)}>Discard</button></div>
