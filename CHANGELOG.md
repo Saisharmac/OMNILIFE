@@ -1,3 +1,12 @@
+## 42.0.0 — User-approved local aliases
+- Added proposal and explicit approval flow for Finance account and Nutrition food aliases; aliases resolve only to exact existing records in their own module.
+- Finance uses exact saved account titles before approved aliases; Nutrition uses exact catalogue food titles before approved aliases and still validates countable serving and complete nutrition values.
+- Missing, stale, inactive, ambiguous or conflicting targets do not resolve. OMNI never creates an alias from an unapproved suggestion or silently repoints an existing alias.
+- Added a local Approved aliases manager with remove confirmation and an action-audit receipt; removing an alias never deletes or edits the underlying account or food.
+- Alias mappings remain in IndexedDB on this device, are not sent to Gemini and do not require a schema migration.
+- Added parser, resolver and action-registry tests for exact targets, module separation, ambiguity, confirmation, stale-target handling, duplicate mappings and alias-based search/capture.
+- Updated app version to 42.0.0 and service-worker cache to v54. Physical Android acceptance testing remains a separate device check.
+
 ## 41.2.0 — Explicit loan and liability capture
 - Added deterministic natural-language loan capture for original principal, current outstanding principal, annual interest rate and EMI, including INR lakh/crore amounts.
 - Captures a loan type/name and lender only when stated; defaults unstated payment frequency to Monthly and displays that default in the review.

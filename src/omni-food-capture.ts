@@ -41,10 +41,16 @@ export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture
   if(!Number.isFinite(quantity)||quantity<=0||quantity>100||!query) return {status:'not-found'}
 
   const foods=records.filter(record=>record.kind==='food'&&record.value?.active!==false)
-  const found=foods.filter(record=>{
+  const direct=foods.filter(record=>{
     const name=norm(record.title)
     return name===query||name.includes(query)||query.includes(name)
   })
+  let found=direct
+  if(!found.length){
+    const aliases=records.filter(record=>record.kind==='setting'&&record.title==='omni-alias'&&record.value?.active!==false&&record.value?.domain==='nutrition-food'&&norm(String(record.value?.alias||''))===query)
+    const targets=[...new Set(aliases.map(alias=>String(alias.value?.targetId||'')))]
+    found=targets.map(id=>foods.find(item=>item.id===id)).filter((item):item is RecordBase=>!!item)
+  }
   if(!found.length) return {status:'not-found'}
   if(found.length>1) return {status:'ambiguous',matches:found.map(record=>record.title)}
 
@@ -55,7 +61,7 @@ export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture
 
   const food=found[0]
   const serving=String(food.serving||'').trim()
-  if(!serving||!isSingleCountableServing(serving,query)) {
+  if(!serving||!isSingleCountableServing(serving,norm(food.title))) {
     return {status:'serving-ambiguous',foodName:food.title,serving:serving||'not specified'}
   }
 

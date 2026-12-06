@@ -16,6 +16,8 @@ import { parseBudgetIntent, type BudgetDraft } from './omni-budget-intent'
 import { executeBudgetAction } from './omni-budget-action'
 import { parseLoanIntent, type LoanDraft } from './omni-loan-intent'
 import { executeLoanAction } from './omni-loan-action'
+import { parseAliasIntent, type AliasDraft } from './omni-alias-intent'
+import { executeAliasAction } from './omni-alias-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
@@ -60,6 +62,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [financeDraft,setFinanceDraft]=useState<FinanceDraft|null>(null)
   const [budgetDraft,setBudgetDraft]=useState<BudgetDraft|null>(null)
   const [loanDraft,setLoanDraft]=useState<LoanDraft|null>(null)
+  const [aliasDraft,setAliasDraft]=useState<AliasDraft|null>(null)
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const voiceSessionRef=useRef(false)
   const speakingRef=useRef(false)
@@ -74,6 +77,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const openTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&!['Completed','Cancelled','Deferred'].includes(r.status||'Not started')),[records])
   const habits=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),[records])
   const memoryItems=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='jarvis-memory-item').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt))),[records])
+  const approvedAliases=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='omni-alias'&&r.value?.active!==false),[records])
   const overdueCount=openTasks.filter(t=>t.date&&t.date<today).length
   const dueTodayCount=openTasks.filter(t=>t.date===today).length
   const eventTodayCount=records.filter(r=>r.kind==='event'&&r.date===today).length
@@ -278,6 +282,29 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response=taken.length?'Today you logged '+taken.length+' dose event(s): '+names.join(', ')+'.':'No supplements are logged today yet.'
       await persistMessage('jarvis',response);say(response);return
     }
+    const aliasCapture=parseAliasIntent(records,text)
+    if(aliasCapture.status==='ready'){
+      setAliasDraft(aliasCapture.draft)
+      const domainLabel=aliasCapture.draft.domain==='finance-account'?'Finance account':'Nutrition food'
+      const response='I can remember "'+aliasCapture.draft.alias+'" as a '+domainLabel.toLowerCase()+' alias for "'+aliasCapture.draft.targetName+'". This mapping stays on this device. Review and approve it below; nothing is saved yet.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(aliasCapture.status==='missing-target'){
+      const response='I could not match "'+aliasCapture.alias+'" to one saved account or active Nutrition food item. Use the exact saved item name or add it first. Nothing was saved.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(aliasCapture.status==='ambiguous'){
+      const response='I found more than one saved item named for that target: '+aliasCapture.matches.join('; ')+'. Please use a more specific exact name. Nothing was saved.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(aliasCapture.status==='already-exists'){
+      const response='That alias already points to "'+aliasCapture.targetName+'" in that module.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(aliasCapture.status==='conflict'){
+      const response='The alias "'+aliasCapture.alias+'" already points to "'+aliasCapture.existingTarget+'" in that module. Remove the existing alias in Approved aliases before assigning it elsewhere. I did not change it.'
+      await persistMessage('jarvis',response);say(response);return
+    }
     const loanCapture=parseLoanIntent(records,text)
     if(loanCapture.status==='ready'){
       setLoanDraft(loanCapture.draft)
@@ -454,6 +481,39 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   async function deleteMemory(item:RecordBase){
     if(!window.confirm('Delete this local OMNI memory?'))return
     await removeRecord(item.id);await onRefresh();onNotice('Local OMNI memory deleted.')
+  }
+  async function approveAliasAction(){
+    if(!aliasDraft)return
+    const result=await executeAliasAction(aliasDraft,true)
+    if(!result.ok){
+      onNotice(result.message)
+      if(result.message.includes('already exists'))setAliasDraft(null)
+      return
+    }
+    const saved=aliasDraft
+    setAliasDraft(null)
+    await onRefresh()
+    const domainLabel=saved.domain==='finance-account'?'Finance':'Nutrition'
+    const response='Confirmed. OMNI will recognize "'+saved.alias+'" as "'+saved.targetName+'" in '+domainLabel+'. You can remove this mapping in Approved aliases.'
+    await persistMessage('jarvis',response);say(response);onNotice('Approved alias saved locally.')
+  }
+  async function deleteAlias(item:RecordBase){
+    const alias=String(item.value?.alias||'')
+    if(!window.confirm('Remove the approved alias "'+alias+'"? The saved account or food record will not be changed.'))return
+    let removed=false
+    await db.transaction('rw',db.records,async()=>{
+      const current=await db.records.get(item.id)
+      if(!current||current.kind!=='setting'||current.title!=='omni-alias')return
+      await removeRecord(current.id)
+      await addRecord({kind:'setting',title:'jarvis-action-audit',value:{
+        operation:'preference_alias_delete',recordId:current.id,
+        alias:String(current.value?.alias||''),domain:String(current.value?.domain||''),
+        targetId:String(current.value?.targetId||''),deletedAt:new Date().toISOString(),
+        confirmed:true,source:'user-requested'
+      }})
+      removed=true
+    })
+    if(removed){await onRefresh();onNotice('Approved alias removed. The original record is unchanged.')}
   }
   async function approveLoanAction(){
     if(!loanDraft)return
@@ -677,6 +737,12 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending my message and the selected context categories above to Gemini for this request.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
+    {aliasDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
+      <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>PREFERENCES · CONFIRMATION REQUIRED</div><h3>Proposed alias</h3><p>No preference has been saved yet.</p></div></div>
+      <div className="compact-row"><div className="row-grow"><b>"{aliasDraft.alias}"</b><small>Maps to {aliasDraft.targetName}</small><small>Module · {aliasDraft.domain==='finance-account'?'Finance account':'Nutrition food'}</small><small>Source: {aliasDraft.sourceText}</small></div></div>
+      <p className="muted-note">This alias is stored only on this device. It does not rename, edit or share the underlying record.</p>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveAliasAction()}><ShieldCheck size={15}/> Approve and remember</button><button className="secondary-btn" onClick={()=>setAliasDraft(null)}>Discard</button></div>
+    </section>}
     {loanDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
       <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed loan / liability</h3><p>No loan record has been written yet.</p></div></div>
       <div className="compact-row"><div className="row-grow"><b>{loanDraft.title}</b><small>Original principal · ₹{loanDraft.principal.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</small><small>Outstanding · ₹{loanDraft.outstanding.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</small><small>Annual interest · {loanDraft.interest}% · EMI · ₹{loanDraft.emi.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</small><small>Lender · {loanDraft.lender||'Not specified'} · Frequency · {loanDraft.frequency}{loanDraft.defaultedFrequency?' (defaulted)':''}</small><small>Source: {loanDraft.sourceText}</small></div></div>
@@ -700,6 +766,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     {nutritionDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed nutrition / training log</h3><p>Review this local action. Nothing is written until approval.</p></div></div>{nutritionDraft.kind==='supplement'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.name}</b><small>{nutritionDraft.dose} {nutritionDraft.unit} · 0 kcal · supplement record</small></div></div>:nutritionDraft.kind==='workout'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.exercise}</b><small>{nutritionDraft.trainingType} · {nutritionDraft.sets} sets × {nutritionDraft.reps} reps · {nutritionDraft.weightKg} kg · RPE {nutritionDraft.rpe} · {nutritionDraft.durationMinutes} min</small><small>Muscle groups: {nutritionDraft.muscleGroups.join(', ')||'Not inferred'}</small></div></div>:<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.quantity} {nutritionDraft.unit} · {nutritionDraft.name}</b><small>{nutritionDraft.calories} kcal · {nutritionDraft.protein}g protein · {nutritionDraft.carbs}g carbs · {nutritionDraft.fat}g fat</small><small>Source: {nutritionDraft.sourceText}</small></div></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveNutritionAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setNutritionDraft(null)}>Discard</button></div></section>}{draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
     {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Open Nutrition & Recovery</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
     <section className="panel"><div className="panel-title"><div><h3>Local OMNI memory</h3><p>Save useful preferences or context on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>setMemoryDraft(clean(memoryInput))}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>Proposed memory</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>Approve and remember</button><button className="secondary-btn" onClick={()=>setMemoryDraft('')}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.slice(0,6).map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
+    <section className="panel"><div className="panel-title"><div><h3>Approved aliases</h3><p>Local shortcuts OMNI is allowed to use. Remove a mapping any time without changing its saved account or food record.</p></div></div><div style={{display:'grid',gap:8}}>{approvedAliases.map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>"{String(item.value?.alias||'')}" → {String(item.value?.targetName||'')}</b><small>{item.value?.domain==='finance-account'?'Finance account':'Nutrition food'} · Approved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label={'Remove alias '+String(item.value?.alias||'')} title="Remove alias" onClick={()=>void deleteAlias(item)}>×</button></div>)}{!approvedAliases.length&&<p className="muted-note">No approved aliases yet. Say “Remember ‘main account’ as an alias for ‘HDFC Savings’” to prepare one for approval.</p>}</div></section>
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>OMNI action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
     {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. OMNI will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
     <section className="panel"><div className="panel-title"><div><h3>Voice settings</h3><p>Speech language and playback preferences are stored locally. Device voice availability varies by browser.</p></div></div><div className="setting-row"><div><b>Voice language</b><small>Used for speech recognition and spoken replies.</small></div><select value={voiceLanguage} onChange={e=>{setVoiceLanguage(e.target.value);void savePreference('voiceLanguage',e.target.value)}}><option value="en-IN">English (India)</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select></div><div className="setting-row"><div><b>Spoken reply speed</b><small>{voiceRate.toFixed(1)}× playback rate</small></div><input type="range" min="0.7" max="1.5" step="0.1" value={voiceRate} onChange={e=>setVoiceRate(Number(e.target.value))} onMouseUp={()=>void savePreference('voiceRate',voiceRate)} onTouchEnd={()=>void savePreference('voiceRate',voiceRate)}/></div><div className="setting-row"><div><b>Device voice</b><small>{availableVoices.length} voices available</small></div><select value={voiceURI} onChange={e=>{setVoiceURI(e.target.value);void savePreference('voiceURI',e.target.value)}}><option value="">Automatic</option>{availableVoices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></div><button className="secondary-btn" onClick={()=>say('Voice settings saved. OMNI is ready.')}><Volume2 size={15}/> Test voice</button></section>
