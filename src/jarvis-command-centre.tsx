@@ -766,7 +766,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     <section style={localStyle}>
       <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
         <div><div className="eyebrow cyan">OMNILIFE OMNI · PERSONAL INTELLIGENCE</div><h2 style={{margin:'5px 0'}}>OMNI <span style={{color:'#38bdf8'}}>ONLINE</span></h2><p className="muted-note" style={{margin:0}}>Voice-first command centre · local records · approval before changes</p></div>
-        <div style={{display:'flex',gap:8,alignItems:'center'}}><span className="status"><span/>LOCAL</span><Bot size={30} color="#38bdf8"/></div>
+        <div style={{display:'flex',gap:8,alignItems:'center'}}><span className="status"><span/>LOCAL</span><img src="./omni-avatar-96.png" alt="OMNI assistant avatar" style={{width:40,height:40,objectFit:"cover",borderRadius:12,border:"1px solid #29465d"}}/></div>
       </div>
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:16}}>
         <button className={listening?'primary-btn':'secondary-btn'} onClick={listening?stopVoice:listen} disabled={voiceSession}><Mic size={16}/>{listening?'Listening…':'Talk to OMNI'}</button>
