@@ -1,11 +1,19 @@
 import type { RecordBase } from './db'
-import { normalizeTaskStatus } from './domain-tasks'
 
 export type RepairProposal = { id: string; title: string; kind: string; patch: Partial<RecordBase>; reasons: string[] }
 export type OrganizerReport = { scanned: number; repairable: number; duplicateCandidates: number; byKind: Record<string, number>; proposals: RepairProposal[] }
 
 const validDate = (value: unknown): value is string => { if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const parsed = new Date(value + 'T12:00:00'); return !Number.isNaN(parsed.getTime()) && parsed.getFullYear() + '-' + String(parsed.getMonth() + 1).padStart(2, '0') + '-' + String(parsed.getDate()).padStart(2, '0') === value }
 const cleanText = (value: unknown) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value
+function normalizeLegacyStatus(value: unknown): string {
+  const status = String(value ?? '').trim().toLocaleLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
+  if (['inbox', 'backlog', 'to do', 'todo', 'pending', 'not started', 'not-started'].includes(status)) return status === 'inbox' ? 'Inbox' : 'Not started'
+  if (['in progress', 'doing', 'started', 'active'].includes(status)) return 'In progress'
+  if (['completed', 'complete', 'done', 'finished'].includes(status)) return 'Completed'
+  if (['deferred', 'postponed', 'on hold'].includes(status)) return 'Deferred'
+  if (['cancelled', 'canceled', 'cancel'].includes(status)) return 'Cancelled'
+  return 'Not started'
+}
 
 function uniqueAccountId(records: RecordBase[], label: unknown): string | undefined {
   const name = String(label || '').trim().toLocaleLowerCase()
@@ -28,7 +36,7 @@ export function buildRepairProposal(record: RecordBase, records: RecordBase[]): 
     reasons.push('Normalize category spacing')
   }
   if (record.kind === 'task') {
-    const status = normalizeTaskStatus(record.status)
+    const status = normalizeLegacyStatus(record.status)
     if (status !== record.status) {
       patch.status = status
       reasons.push('Normalize legacy task status')
