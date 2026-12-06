@@ -74,7 +74,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const evaluate=async()=>{
       if(stopped||!ready||checkIn)return
       const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{}
-      if(pref.paused||pref.proactiveEnabled===false)return
+      if(pref.paused||pref.proactiveEnabled===false||(pref.pausedUntil&&Date.now()<new Date(pref.pausedUntil).getTime()))return
       const hour=new Date().getHours()
       const start=Number(pref.windowStart??9),end=Number(pref.windowEnd??21)
       if(hour<start||hour>=end)return
@@ -92,11 +92,18 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const saved=records.find(r=>r.kind==='setting'&&r.title===key)
       const due=Math.max(Number(saved?.value?.at||0),nextCheckAt.current)
       if(due&&Date.now()<due)return
-      const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
-      const dayHabits=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed))
-      const pick=candidates[0]||null
-      if(pick){setCheckIn(pick);setCheckInAnswer('');void notifyCheckIn('JARVIS check-in',`Did you complete ${pick.title}?`);await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:pick.id,shownAt:new Date().toISOString()}})}
-      else if(dayHabits.length){const habit=dayHabits[0];setCheckIn({id:habit.id,kind:'setting',title:habit.value.name||'Habit',value:{habitId:habit.id},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()} as RecordBase);setCheckInAnswer('');void notifyCheckIn('JARVIS habit check-in',`Did you complete ${habit.value.name||'your habit'}?`)}
+      const shownToday=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-checkin-shown'&&r.date===today).length
+      if(shownToday>=Number(pref.maxCheckinsPerDay??6))return
+      const taskOptions=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12).map(record=>({record,isHabit:false}))
+      const habitOptions=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===\`habit-log-\${h.id}-\${today}\`&&r.value?.completed)).map(h=>({record:{id:h.id,kind:'setting',title:h.value.name||'Habit',value:{habitId:h.id},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()} as RecordBase,isHabit:true}))
+      const choices=[...taskOptions,...habitOptions]
+      const selected=choices.length?choices[Math.floor(Math.random()*choices.length)]:null
+      if(selected){
+        const item=selected.record
+        setCheckIn(item);setCheckInAnswer('')
+        void notifyCheckIn('JARVIS check-in',\`Did you complete \${item.title}?\`)
+        await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:item.id,isHabit:selected.isHabit,shownAt:new Date().toISOString()}})
+      }
       const minutes=Number(pref.minIntervalMinutes??75)+Math.floor(Math.random()*Math.max(1,Number(pref.randomRangeMinutes??75)))
       const next=Date.now()+minutes*60000
       nextCheckAt.current=next
@@ -311,7 +318,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   async function dismissCheckIn(){setCheckIn(null);await addRecord({kind:'setting',title:'jarvis-checkin-snooze',date:today,value:{until:new Date(Date.now()+45*60000).toISOString()}});await onRefresh();onNotice('JARVIS check-in snoozed.')}
   async function savePreference(key:string,value:any){
     const old=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')
-    const next={proactiveEnabled:true,windowStart:9,windowEnd:21,minIntervalMinutes:75,randomRangeMinutes:75,...old?.value,[key]:value}
+    const next={proactiveEnabled:true,windowStart:9,windowEnd:21,minIntervalMinutes:75,randomRangeMinutes:75,maxCheckinsPerDay:6,...old?.value,[key]:value}
     if(old)await updateRecord(old.id,{value:next});else await addRecord({kind:'setting',title:'jarvis-preferences',value:next})
     await onRefresh()
   }
@@ -360,7 +367,10 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     <section className="panel"><div className="panel-title"><div><h3>Proactive check-ins</h3><p>Randomised prompts while this app is open and active. Browser background delivery is not guaranteed.</p></div></div>
       <div className="setting-row"><div><b>JARVIS check-ins</b><small>Ask about open tasks and habits during the day.</small></div><input type="checkbox" checked={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.proactiveEnabled!==false} onChange={e=>void savePreference('proactiveEnabled',e.target.checked)}/></div>
       <div className="setting-row"><div><b>Quiet window</b><small>Start and end hours (24-hour local time).</small></div><div style={{display:'flex',gap:6}}><input aria-label="Check-in start hour" type="number" min="0" max="23" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowStart??9} onBlur={e=>void savePreference('windowStart',Math.min(23,Math.max(0,Number(e.target.value)||0)))}/><input aria-label="Check-in end hour" type="number" min="1" max="24" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowEnd??21} onBlur={e=>void savePreference('windowEnd',Math.min(24,Math.max(1,Number(e.target.value)||21)))}/></div></div>
-      <div className="setting-row"><div><b>Check-in cadence</b><small>Random interval between {records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.minIntervalMinutes??75} and {Number(records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.minIntervalMinutes??75)+Number(records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.randomRangeMinutes??75)} minutes.</small></div><Activity size={18}/></div>
+      <div className="setting-row"><div><b>Minimum interval (minutes)</b><small>Minimum time between random check-ins.</small></div><input aria-label="Minimum check-in interval" type="number" min="15" max="240" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.minIntervalMinutes??75} onBlur={e=>void savePreference('minIntervalMinutes',Math.min(240,Math.max(15,Number(e.target.value)||75)))}/></div>
+      <div className="setting-row"><div><b>Random range (minutes)</b><small>JARVIS adds a random delay up to this value.</small></div><input aria-label="Random check-in range" type="number" min="0" max="240" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.randomRangeMinutes??75} onBlur={e=>void savePreference('randomRangeMinutes',Math.min(240,Math.max(0,Number(e.target.value)||0)))}/></div>
+      <div className="setting-row"><div><b>Daily check-in limit</b><small>Maximum task/habit prompts per day.</small></div><input aria-label="Maximum daily check-ins" type="number" min="1" max="15" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.maxCheckinsPerDay??6} onBlur={e=>void savePreference('maxCheckinsPerDay',Math.min(15,Math.max(1,Number(e.target.value)||6)))}/></div>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="secondary-btn" onClick={async()=>{const d=new Date();d.setHours(24,0,0,0);await savePreference('pausedUntil',d.toISOString());onNotice('JARVIS check-ins paused until tomorrow.')}}>Pause check-ins until tomorrow</button><button className="secondary-btn" onClick={()=>void savePreference('pausedUntil',null)}>Resume check-ins</button></div>
     </section>
     <p className="muted-note"><ShieldCheck size={14} style={{verticalAlign:'middle'}}/> All records stay in IndexedDB. Microphone starts only after you tap Talk. No always-on listening or wake word.</p>
   </div>
