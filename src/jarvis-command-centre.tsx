@@ -4,7 +4,7 @@ import type { RecordBase } from './db'
 import { addRecord, updateRecord, removeRecord, db } from './db'
 
 type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void }
-type DraftTask = { title: string; date: string; priority: string }
+type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
 type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -182,9 +182,20 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     setMessages(old=>[...old,{role,text}].slice(-30))
     await addRecord({kind:'setting',title:'jarvis-message',date:today,value:{role,text,createdAt:new Date().toISOString()}})
   }
+  function parseTaskItem(raw:string):DraftTask{
+    let title=clean(raw)
+    const timeMatch=title.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)
+    let time:string|undefined
+    if(timeMatch){let hour=Number(timeMatch[1]);const minute=Number(timeMatch[2]||0);if(timeMatch[3].toLowerCase()==='pm')hour=hour%12+12;else hour=hour%12;time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');title=title.replace(timeMatch[0],'')}
+    const durationMatch=title.match(/\bfor\s+(\d+)\s*(min|mins|minutes|hr|hrs|hour|hours)\b/i)
+    let durationMinutes:number|undefined
+    if(durationMatch){durationMinutes=Number(durationMatch[1])*(durationMatch[2].toLowerCase().startsWith('h')?60:1);title=title.replace(durationMatch[0],'')}
+    const date=/\btoday\b/i.test(raw)?today:tomorrow()
+    title=clean(title.replace(/\b(today|tomorrow)\b/ig,'').replace(/^(tomorrow|i will|i'll|need to|want to|add|create)\s+/i,''))
+    return{title,date,priority:/urgent|important|must/i.test(raw)?'High':'Medium',time,durationMinutes}
+  }
   function parseTasks(text:string):DraftTask[]{
-    const parts=text.split(/[,;\n]|\band then\b|\balso\b/i).map(clean).filter(Boolean)
-    return parts.map(title=>({title:title.replace(/^(tomorrow|i will|i'll|need to|want to|add|create)\s+/i,''),date:tomorrow(),priority:/urgent|important|must/i.test(title)?'High':'Medium'})).filter(x=>x.title.length>1).slice(0,12)
+    return text.split(/[,;\n]|\band then\b|\bthen\b|\balso\b/i).map(s=>clean(s).replace(/^and\s+/i,'')).filter(Boolean).map(parseTaskItem).filter(x=>x.title.length>1).slice(0,12)
   }
   async function handle(raw:string){
     const text=clean(raw);if(!text)return
@@ -204,7 +215,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     }
     if(/^(add|create) task\b/i.test(lower)){
       const segments=text.split(/\bthen\b/i).map(clean).filter(Boolean)
-      const tasks=segments.map(segment=>{const title=clean(segment.replace(/^(and )?(add|create) task\s*/i,'').replace(/^(for )?(today|tomorrow)\s*/i,''));return{title,date:/\btoday\b/i.test(segment)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}}).filter(item=>item.title.length>1).slice(0,12)
+      const tasks=segments.map(segment=>parseTaskItem(segment.replace(/^(and )?(add|create) task\s*/i,''))).filter(item=>item.title.length>1).slice(0,12)
       if(tasks.length){setDraft(tasks);setDraftSource('local command chain');const response='I prepared '+tasks.length+' task proposal(s) from your command. Review the batch and approve before I save anything.';await persistMessage('jarvis',response);say(response);return}
     }
     if(/^remember( that)?\s+/i.test(text)){
@@ -249,7 +260,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       if(includeProductivity)approvedContext.productivity={openTasks:openTasks.length,overdueTasks:overdueCount,tasksDueToday:dueTodayCount,eventsToday:eventTodayCount,pendingHabits:pendingHabitCount}
       if(includeFinance){const month=today.slice(0,7);const tx=records.filter(r=>r.kind==='transaction'&&String(r.date||'').slice(0,7)===month);approvedContext.financeAggregate={month,income:tx.filter(r=>r.transactionType==='Income').reduce((s,r)=>s+Number(r.amount||0),0),expenses:tx.filter(r=>r.transactionType==='Expense').reduce((s,r)=>s+Number(r.amount||0),0),currency:'INR'}}
       if(includeNutrition){const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===today);approvedContext.nutritionAggregate={date:today,loggedMeals:meals.length,calories:meals.reduce((s,r)=>s+Number(r.calories||0),0),proteinGrams:meals.reduce((s,r)=>s+Number(r.protein||0),0),carbsGrams:meals.reduce((s,r)=>s+Number(r.carbs||0),0),fatGrams:meals.reduce((s,r)=>s+Number(r.fat||0),0)}}
-      const prompt='You are JARVIS, a careful personal productivity assistant. Specialist focus selected by the user: '+agentMode+'. Adapt the style and analysis to this focus without making unsupported claims. Return one JSON object with keys reply (string) and proposedTasks (array). Each proposedTasks item must have title (string), date (YYYY-MM-DD), priority (Low, Medium, High or Urgent). Only propose tasks if the user clearly asks to create, add, schedule or plan tasks; otherwise return an empty array. Resolve today and tomorrow relative to the user local date '+today+'. Do not claim you changed records. Do not provide medical diagnoses or personalised investment recommendations. Keep reply concise. The following local context categories were explicitly approved for this request; empty object means no local context: '+JSON.stringify(approvedContext)+'. User message: '+text
+      const prompt='You are JARVIS, a careful personal productivity assistant. Specialist focus selected by the user: '+agentMode+'. Adapt the style and analysis to this focus without making unsupported claims. Return one JSON object with keys reply (string) and proposedTasks (array). Each proposedTasks item must have title (string), date (YYYY-MM-DD), priority (Low, Medium, High or Urgent), optional time (24-hour HH:MM) and optional durationMinutes (integer). If a time is not stated, omit it. Only propose tasks if the user clearly asks to create, add, schedule or plan tasks; otherwise return an empty array. Resolve today and tomorrow relative to the user local date '+today+'. Do not claim you changed records. Do not provide medical diagnoses or personalised investment recommendations. Keep reply concise. The following local context categories were explicitly approved for this request; empty object means no local context: '+JSON.stringify(approvedContext)+'. User message: '+text
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35,maxOutputTokens:900,responseMimeType:'application/json'}})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
@@ -258,7 +269,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       let parsed:any
       try{parsed=JSON.parse(raw)}catch{parsed={reply:raw,proposedTasks:[]}}
       const answer=String(parsed.reply||raw)
-      const proposed=Array.isArray(parsed.proposedTasks)?parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\d{4}-\d{2}-\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium'})).filter((item:DraftTask)=>item.title.length>1).slice(0,12):[]
+      const proposed=Array.isArray(parsed.proposedTasks)?parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\d{4}-\d{2}-\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium',time:/^\d{2}:\d{2}$/.test(String(item?.time||''))?String(item.time):undefined,durationMinutes:Number.isFinite(Number(item?.durationMinutes))?Math.min(480,Math.max(15,Number(item.durationMinutes))):undefined})).filter((item:DraftTask)=>item.title.length>1).slice(0,12):[]
       if(proposed.length){setDraft(proposed);setDraftSource('Gemini proposal');}
       await persistMessage('jarvis',proposed.length?answer+' I prepared a task proposal below. Nothing will be saved until you approve it.':answer);say(answer)
     }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
