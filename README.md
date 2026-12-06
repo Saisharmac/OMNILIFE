@@ -42,6 +42,13 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Added a native-style Back stack and a history guard so Back closes overlays and returns to prior app screens without accidentally leaving OMNILIFE from Home.
 - Refined the visual system with layered midnight surfaces, cyan/violet accents, stronger hierarchy, touch feedback, safe-area spacing and reduced-motion support.
 
+
+## OMNILIFE 4.1 storage protection
+
+- Settings can request browser-managed persistent storage and display the browser's site-storage estimate.
+- The app reads only storage metadata for this panel; it does not inspect record contents or transmit data.
+- Persistent storage may reduce automatic browser eviction, but it is not encryption, a backup or protection against manually clearing site data, device loss or hardware failure.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.
