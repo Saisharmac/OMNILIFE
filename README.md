@@ -97,7 +97,7 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 The V50 ten-pass commercial audit is documented in `docs/V50-COMMERCIAL-AUDIT.md`.
 
 - Quick-log coffee, tea, water and drinks; snack capture saves a reusable pinned food profile and a diary entry. Custom foods require label calories or at least one macro so energy can be calculated rather than silently recorded as zero.
-- Search, pin, inspect, edit and re-log personal food-library items. Reviewed AI foods preserve serving basis, source, confidence, assumptions and available micronutrients.
+- Search, pin, inspect, edit and re-log personal food-library items. Reviewed AI foods preserve serving basis, source, confidence, assumptions and available micronutrients. Multi-item AI analyses also create pinned meal blocks with linked ingredients for repeat logging.
 - Supplement profiles capture label calories and per-dose protein/carbohydrate/fat. Label calories take priority; missing calories are estimated from available macros using 4/4/9 kcal per gram. Unknown values remain unknown, not zero. OMNI-approved supplement logging shares the same calculation.
 - Scan a food photo using Gemini after adding an API key in the scanner. The key is saved in local IndexedDB; the selected photo is sent to Google's API only after the user taps Analyse. Review estimated food items, portions, macros and available micronutrients before saving. Estimates can be inaccurate for hidden ingredients, cooking oil and portion sizes.
 - Save height, age, sex and optional waist/neck/hip measurements. BMI is calculated from height and weight; body-fat percentage uses circumference-based US Navy equations when measurements permit, otherwise a rough age/BMI equation. Both are estimates.
