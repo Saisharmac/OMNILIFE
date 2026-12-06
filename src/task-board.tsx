@@ -9,13 +9,11 @@ export function localDateKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
-/** The date on which the task is scheduled to begin, falling back to its due date. */
 export function taskScheduledDate(task: RecordBase): string {
   const startDate = String(task.start || '').slice(0, 10)
   return startDate || String(task.date || task.end || '').slice(0, 10)
 }
 
-/** Sort key is the explicit due date; scheduled end/start is a safe fallback. */
 export function taskDueDate(task: RecordBase): string {
   return String(task.date || task.end || task.start || '').slice(0, 10)
 }
