@@ -23,6 +23,11 @@ describe('legacy data organizer', () => {
     expect(buildRepairProposal(task, [task])?.patch.status).toBe('Completed')
   })
 
+  it('leaves unrecognized custom statuses unchanged', () => {
+    const task = record('t-custom', 'task', 'Review work', { status: 'Waiting for approval' })
+    expect(buildRepairProposal(task, [task])).toBeNull()
+  })
+
   it('recovers a deadline only from a valid legacy dueDate', () => {
     const task = record('t1', 'task', 'Read economics', { dueDate: '2026-12-12' })
     expect(buildRepairProposal(task, [task])?.patch.date).toBe('2026-12-12')
