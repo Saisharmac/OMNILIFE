@@ -66,6 +66,14 @@ describe('task board grouping and date views', () => {
     expect(filterTasksByDateScope(rows, 'All dates', '2026-12-06')).toHaveLength(3)
   })
 
+  it('keeps a task with an overdue deadline out of Upcoming even if its work block is later', () => {
+    const rows = [
+      task('overdue but scheduled later', 'In progress', { date: '2026-12-05', start: '2026-12-10T11:00' }),
+      task('future and not overdue', 'Not started', { date: '2026-12-10', start: '2026-12-10T12:00' }),
+    ]
+    expect(filterTasksByDateScope(rows, 'Upcoming', '2026-12-06').map(item => item.id)).toEqual(['future and not overdue'])
+  })
+
   it('Overdue excludes completed, cancelled and deferred tasks', () => {
     const rows = [
       task('overdue', 'Not started', { date: '2026-12-01' }),
