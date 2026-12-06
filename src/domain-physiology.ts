@@ -50,8 +50,8 @@ export function calculateRecoverySnapshot(sessions:PhysiologySession[],foods:Nut
   const proteinSupport=weightKg>0?clamp(protein/(weightKg*1.2)*100):clamp(protein/90*100)
   const carbSupport=clamp(carbs/250*100)
   const nutritionSupport=Math.round((proteinSupport*0.5+carbSupport*0.3+hydrationSupport*0.2))
-  const resistanceAge=recent.filter(x=>x.type==='Resistance').reduce((best,x)=>Math.max(best,x.hours),0)
-  const cardioAge=recent.filter(x=>['Cardio','Endurance'].includes(x.type)).reduce((best,x)=>Math.max(best,x.hours),0)
+  const resistanceAge=recent.filter(x=>x.type==='Resistance').reduce((best,x)=>Math.min(best,x.hours),Number.POSITIVE_INFINITY)
+  const cardioAge=recent.filter(x=>['Cardio','Endurance'].includes(x.type)).reduce((best,x)=>Math.min(best,x.hours),Number.POSITIVE_INFINITY)
   const mpsWindow=recent.some(x=>x.type==='Resistance'&&x.hours<=48)
   const mpsPhase=mpsWindow?(resistanceAge<=3?'Early post-training':resistanceAge<=24?'Elevated response window':'Later recovery window'):'No recent resistance-session window detected'
   const recoveryProgress=recent.length?clamp(100-acuteStress+nutritionSupport*0.18):100
@@ -69,5 +69,5 @@ export function calculateRecoverySnapshot(sessions:PhysiologySession[],foods:Nut
     {name:'SOD / catalase antioxidant systems',context:'Exercise adaptation can involve endogenous antioxidant enzymes; this tracker does not quantify enzyme activity.'},
     {name:'Mitochondrial / capillary remodeling',context:cardioAge>0?'Repeated endurance training over weeks can support remodeling; one session cannot quantify this adaptation.':'Log repeated endurance sessions to build a training history.'}
   ]
-  return {acuteStress:Math.round(acuteStress),mechanicalTension:Math.round(mechanicalTension),glycogenDemand:Math.round(glycogenDemand),cnsFatigue:Math.round(cnsFatigue),muscleGroups,protein:Math.round(protein),carbs:Math.round(carbs),calories:Math.round(calories),waterMl:Math.round(waterMl),creatineLogged,nutritionSupport,recoveryProgress:Math.round(recoveryProgress),readiness:Math.round(readiness),sleepScore:sleepScore===null?null:Math.round(sleepScore),subjectiveRecovery:subjectiveRecovery===null?null:Math.round(subjectiveRecovery),mpsPhase,resistanceHoursSince:resistanceAge,cardioHoursSince:cardioAge,pathways,sessionCount:recent.length,modelLabel:'Heuristic estimate · not a physiological measurement'}
+  return {acuteStress:Math.round(acuteStress),mechanicalTension:Math.round(mechanicalTension),glycogenDemand:Math.round(glycogenDemand),cnsFatigue:Math.round(cnsFatigue),muscleGroups,protein:Math.round(protein),carbs:Math.round(carbs),calories:Math.round(calories),waterMl:Math.round(waterMl),creatineLogged,nutritionSupport,recoveryProgress:Math.round(recoveryProgress),readiness:Math.round(readiness),sleepScore:sleepScore===null?null:Math.round(sleepScore),subjectiveRecovery:subjectiveRecovery===null?null:Math.round(subjectiveRecovery),mpsPhase,resistanceHoursSince:Number.isFinite(resistanceAge)?resistanceAge:0,cardioHoursSince:Number.isFinite(cardioAge)?cardioAge:0,pathways,sessionCount:recent.length,modelLabel:'Heuristic estimate · not a physiological measurement'}
 }
