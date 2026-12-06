@@ -39,7 +39,7 @@ export function isConcreteTask(task: TaskLike): boolean {
   if (task.kind !== 'task') return false
   // The original recurring record is also its first dated occurrence. Count it once.
   // A recurrence rule without an anchor date/start is only a rule, not executable work.
-  return !isRecurringTaskMaster(task) || Boolean(task.date || task.start)
+  return !isRecurringTaskMaster(task) || Boolean(taskRecurrenceAnchorDate(task))
 }
 
 /** The day the user intends to work on the task; fall back to its deadline if unscheduled. */
