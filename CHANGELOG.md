@@ -1,3 +1,12 @@
+## 33.0.0 — Calendar-aware life orchestration
+- Extended JARVIS tomorrow queries and planning context to include recurring tasks, calendar events and overdue commitments.
+- Added a shared schedule-conflict engine that checks proposed tasks against saved timed tasks and calendar events, including datetime-local task blocks and recurring commitments.
+- Added deterministic regression tests for event overlap, saved-task overlap, draft overlap, completed items and adjacent blocks.
+- Corrected quiet-window evaluation for schedules that cross midnight.
+- Updated JARVIS AI setup guidance to point to central Settings.
+- No IndexedDB schema migration; planning and schedule analysis are read-only until the user approves a proposal.
+- Updated service-worker cache to v39.
+
 ## 32.0.0 — Central AI provider settings
 - Moved Gemini key and model configuration into one global Settings section shared by JARVIS and Food Intelligence.
 - Removed duplicate credential entry and persistence logic from the nutrition workspace.
