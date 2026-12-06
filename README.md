@@ -73,6 +73,13 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Habit definitions and check-ins use existing local `setting` records, so backups remain compatible and no new database store is required.
 - Open Habit Tracker from **More** or the command palette.
 
+## OMNILIFE 8.0 task templates
+
+- Save repeatable task templates with a default title, description, priority, category, estimate and checklist.
+- Launch a template as a fresh task for the selected due date. New checklist items start unchecked.
+- Archive templates without affecting tasks already created from them.
+- Templates are local `setting` records and launched work uses ordinary `task` records, preserving existing backups and task workflows.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.

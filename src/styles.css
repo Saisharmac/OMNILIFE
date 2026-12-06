@@ -856,3 +856,41 @@ button{touch-action:manipulation}
  .habit-add{align-items:stretch}
  .habit-add button{min-width:42px;padding:7px 10px}
 }
+
+
+/* OMNILIFE 8.0 task template library. */
+.template-workspace{display:grid;gap:13px}
+.template-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.template-heading h2{margin:7px 0;color:#f0f7ff;font-size:21px}
+.template-heading p{max-width:620px;margin:0;color:#90a5c0;font-size:11px;line-height:1.55}
+.template-date{display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid rgba(137,174,211,.17);border-radius:11px;background:rgba(5,14,26,.75);color:#8bdff7;font-size:10px}
+.template-date input{max-width:145px;min-height:30px;padding:4px;border:0;background:transparent;color:#e8f4ff;color-scheme:dark}
+.template-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.template-field{display:grid;gap:6px;color:#bfd0e6;font-size:10px;font-weight:700}
+.template-field.full{grid-column:1/-1}
+.template-field input,.template-field select,.template-field textarea{width:100%;min-height:38px;padding:8px 10px;border:1px solid rgba(137,171,211,.18);border-radius:9px;background:rgba(5,14,26,.76);color:#edf5ff;font:inherit;font-size:11px;font-weight:400}
+.template-field textarea{min-height:75px;resize:vertical;line-height:1.5}
+.template-field input:focus,.template-field select:focus,.template-field textarea:focus{outline:0;border-color:rgba(107,231,255,.5);box-shadow:0 0 0 3px rgba(107,231,255,.07)}
+.template-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+.template-form-actions button{display:flex;align-items:center;gap:7px}
+.template-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.template-card{min-width:0;padding:14px;border:1px solid rgba(141,174,211,.15);border-radius:16px;background:linear-gradient(145deg,rgba(18,33,54,.94),rgba(9,17,30,.98));box-shadow:0 9px 24px rgba(0,0,0,.14)}
+.template-card h3{margin:0;color:#f0f7ff;font-size:13px;overflow-wrap:anywhere}
+.template-card-title{margin:6px 0 0;color:#9ab0c9;font-size:10px;line-height:1.45}
+.template-meta{display:flex;flex-wrap:wrap;gap:6px;margin:11px 0}
+.template-chip{padding:5px 7px;border:1px solid rgba(133,170,208,.15);border-radius:7px;background:rgba(6,15,28,.55);color:#91a8c3;font-size:9px}
+.template-checklist{display:grid;gap:5px;margin:10px 0;color:#7f95b0;font-size:9px}
+.template-checklist span{display:flex;align-items:center;gap:6px}
+.template-card-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:13px;padding-top:10px;border-top:1px solid rgba(140,173,209,.12)}
+.template-card-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:34px}
+.template-launch{border:1px solid rgba(98,218,177,.28);border-radius:9px;background:rgba(47,175,138,.13);color:#9cf0cd;padding:7px 10px;font-size:9px;font-weight:800}
+.template-archive{min-width:32px;border:1px solid rgba(137,168,206,.16);border-radius:8px;background:rgba(6,15,27,.5);color:#8297b1}
+.template-empty{grid-column:1/-1;padding:24px;border:1px dashed rgba(130,165,203,.2);border-radius:14px;color:#7f95b0;text-align:center;font-size:11px}
+@media(max-width:650px){
+ .template-heading{display:grid}
+ .template-date{width:max-content}
+ .template-form-grid{grid-template-columns:1fr}
+ .template-field.full{grid-column:auto}
+ .template-list{grid-template-columns:1fr}
+ .template-form-actions button{min-height:42px}
+}
