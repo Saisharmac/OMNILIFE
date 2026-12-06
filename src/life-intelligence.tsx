@@ -3,6 +3,7 @@ import { BrainCircuit, Sparkles, ShieldCheck, RefreshCw } from 'lucide-react'
 import type { RecordBase } from './db'
 import { addRecord } from './db'
 import { summarizeFinance } from './domain-finance'
+import { summarizeTasks } from './domain-tasks'
 
 type Props={records:RecordBase[];onNotice:(message:string)=>void;onRefresh:()=>Promise<void>}
 const panel:React.CSSProperties={background:'var(--panel,#111827)',border:'1px solid var(--line,#263244)',borderRadius:16,padding:16,marginBottom:14}
@@ -23,9 +24,7 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   const loans=records.filter(r=>r.kind==='loan')
   const finance=summarizeFinance(accounts,tx,investments,loans,month)
   const tasks=records.filter(r=>r.kind==='task')
-  const open=tasks.filter(r=>!['Completed','Cancelled','Deferred'].includes(r.status||'Not started'))
-  const overdue=open.filter(r=>r.date&&r.date<day)
-  const due=open.filter(r=>r.date===day)
+  const taskStats=summarizeTasks(tasks,day)
   const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===day)
   const nutrition=meals.reduce((a,r)=>({calories:a.calories+n(r.calories),protein:a.protein+n(r.protein),carbs:a.carbs+n(r.carbs),fat:a.fat+n(r.fat)}),{calories:0,protein:0,carbs:0,fat:0})
   const journal=records.filter(r=>r.kind==='journal'&&r.date===day)
@@ -35,7 +34,7 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   const reflections=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('daily-life-reflection-')).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   const income=tx.filter(r=>r.transactionType==='Income'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
   const expense=tx.filter(r=>r.transactionType==='Expense'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
-  return{day,month,netWorth:finance.netWorthMinor/100,cash:finance.cashMinor/100,investmentValue:finance.investmentsMinor/100,liabilities:finance.liabilitiesMinor/100,income,expense,savingsRate:finance.savingsRate,taskTotal:tasks.length,openTasks:open.length,overdue:overdue.length,due:due.length,completed:tasks.filter(r=>r.status==='Completed').length,meals:meals.length,...nutrition,proteinTarget:Number(nutritionTargets.protein)>0?Number(nutritionTargets.protein):null,journalEntries:journal.length,latestWeight:measurements[0]?.value?.weight??null,goal:goal?.type?String(goal.type)+' · target '+String(goal.targetWeight||'')+' kg':'Not set',reflectionCount:reflections.length}
+  return{day,month,netWorth:finance.netWorthMinor/100,cash:finance.cashMinor/100,investmentValue:finance.investmentsMinor/100,liabilities:finance.liabilitiesMinor/100,income,expense,savingsRate:finance.savingsRate,taskTotal:taskStats.uniqueTasks,openTasks:taskStats.open,overdue:taskStats.overdue,due:taskStats.dueToday,completed:taskStats.completed,meals:meals.length,...nutrition,proteinTarget:Number(nutritionTargets.protein)>0?Number(nutritionTargets.protein):null,journalEntries:journal.length,latestWeight:measurements[0]?.value?.weight??null,goal:goal?.type?String(goal.type)+' · target '+String(goal.targetWeight||'')+' kg':'Not set',reflectionCount:reflections.length}
  },[records])
  const observations=useMemo(()=>{
   const items:string[]=[]
