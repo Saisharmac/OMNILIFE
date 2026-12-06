@@ -139,7 +139,8 @@ function registerFoodActions():void {
 
 export async function executeFoodCapture(food:ReadyFood,date:string):Promise<OmniActionResult>{
   registerFoodActions()
-  const stableFoodId=String(food.food.referenceId||food.food.id)\n  const idempotencyKey=['food',date,stableFoodId,String(food.quantity),food.sourceText.trim().toLowerCase()].join('|')
+  const stableFoodId=String(food.food.referenceId||food.food.id)
+  const idempotencyKey=['food',date,stableFoodId,String(food.quantity),food.sourceText.trim().toLowerCase()].join('|')
   return omniActionRegistry.execute(CREATE_ID,{
     foodId:food.food.id,foodName:food.food.title,quantity:food.quantity,unit:food.unit,
     calories:food.macros.calories,protein:food.macros.protein,carbs:food.macros.carbs,
