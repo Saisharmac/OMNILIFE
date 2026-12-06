@@ -1,14 +1,17 @@
 # Changelog
 
+## 27.0.0 — Hydration & co-factor planner
+- Added local hydration tracker with quick-add water logging, adjustable daily target and progress visualization.
+- Water entries are zero-calorie foodEntry records and contribute to hydration estimates without adding calories.
+- Added configurable hydration reminder times with once-per-slot deduplication and pause/enable control.
+- Reminders run while the app is open; if hidden, optional browser notifications are used only when the existing JARVIS notification permission and preference are enabled.
+- Added contextual creatine hydration, electrolyte, fat-soluble nutrient and medication-spacing reminders.
+- No schema migration; app version 27.0.0 and service-worker cache v33.
+
 ## 26.0.0 — JARVIS health & training voice workflows
-- Added hands-free/text commands to log a saved supplement and prepare a workout log.
-- Supplement and workout writes are shown as proposals and require explicit approval.
-- Zero-calorie supplement entries are saved as local supplement logs and never filtered by calorie value.
-- Workout voice parser captures exercise, training type, sets, reps, weight, RPE and duration; uncertain muscle groups are left blank.
-- Added voice queries for today's supplement log and modelled recovery/readiness status.
-- Recovery query uses local training, nutrition, supplement and optional recovery check-in records.
-- No Gemini call required for these local commands; no IndexedDB schema migration.
-- Updated app version to 26.0.0 and service-worker cache to v32.
+- Added approval-gated voice/text supplement and workout logging.
+- Added local recovery/readiness and supplement-log queries.
+- No schema migration; updated service-worker cache to v32.
 
 ## 25.0.0 — Recovery journal & seven-day trend
 - Added local sleep, sleep-quality, soreness and energy check-ins.
