@@ -18,7 +18,7 @@ describe('legacy data organizer', () => {
     expect(proposal?.patch).not.toHaveProperty('date')
   })
 
-  it('recovers a deadline only from a valid legacy dueDate', () => {
+  it('preserves legacy completion meaning across case and wording variants', () => {\n    const task = record('t-complete', 'task', 'Finished work', { status: 'completed' })\n    expect(buildRepairProposal(task, [task])?.patch.status).toBe('Completed')\n  })\n\n  it('recovers a deadline only from a valid legacy dueDate', () => {
     const task = record('t1', 'task', 'Read economics', { dueDate: '2026-12-12' })
     expect(buildRepairProposal(task, [task])?.patch.date).toBe('2026-12-12')
     const invalid = record('t2', 'task', 'Bad date', { dueDate: 'not-a-date' })
