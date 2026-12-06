@@ -14,7 +14,7 @@ function registerFinanceTransactionAction():void {
       {key:'transactionType',label:'Transaction type',required:true,validate:value=>['Income','Expense','Transfer'].includes(String(value))?null:'Choose Income, Expense or Transfer.'},
       {key:'amount',label:'Amount',required:true,validate:value=>Number.isFinite(Number(value))&&Number(value)>0?null:'Enter an amount greater than zero.'},
       {key:'amountMinor',label:'Amount in paise',required:true,validate:value=>Number.isSafeInteger(Number(value))&&Number(value)>0?null:'The amount is not a valid paise value.'},
-      {key:'accountId',label:'Source account',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a saved source account.'},
+      {key:'accountId',label:'Source account',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a saved source account.'},\n      {key:'accountName',label:'Source account name',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'The source account name is required for review.'},\n      {key:'toAccountName',label:'Destination account name',validate:value=>value===undefined||typeof value==='string'?null:'The destination account name is invalid.'},
       {key:'category',label:'Category',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a category.'},
       {key:'date',label:'Date',required:true,validate:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?null:'Use a valid local date.'},
       {key:'sourceText',label:'Original command',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'The original command is required for the audit.'}
@@ -24,7 +24,7 @@ function registerFinanceTransactionAction():void {
       const amount=Number(input.amount)
       const amountMinor=Number(input.amountMinor)
       const accountId=String(input.accountId)
-      const destinationId=String(input.toAccountId||'')
+      const destinationId=String(input.toAccountId||'')\n      const expectedAccountName=String(input.accountName)\n      const expectedDestinationName=String(input.toAccountName||'')
       const category=String(input.category)
       const date=String(input.date)
       const sourceText=String(input.sourceText)
@@ -37,9 +37,9 @@ function registerFinanceTransactionAction():void {
       try{
         await db.transaction('rw',db.records,async()=>{
           const source=await db.records.get(accountId)
-          if(!source||source.kind!=='account')throw new Error('The selected source account no longer exists. Review the proposal and try again.')
+          if(!source||source.kind!=='account')throw new Error('The selected source account no longer exists. Review the proposal and try again.')\n          if(source.title!==expectedAccountName)throw new Error('The source account name changed after this proposal was created. Discard it and prepare a fresh Finance proposal.')
           const destination=destinationId?await db.records.get(destinationId):undefined
-          if(transactionType==='Transfer'&&(!destination||destination.kind!=='account'))throw new Error('The selected destination account no longer exists. Review the proposal and try again.')
+          if(transactionType==='Transfer'&&(!destination||destination.kind!=='account'))throw new Error('The selected destination account no longer exists. Review the proposal and try again.')\n          if(transactionType==='Transfer'&&destination?.title!==expectedDestinationName)throw new Error('The destination account name changed after this proposal was created. Discard it and prepare a fresh Finance proposal.')
           const recent=await db.records.where('kind').equals('transaction').filter(record=>
             record.idempotencyKey===context.idempotencyKey&&
             Date.now()-new Date(record.createdAt).getTime()<5*60*1000
