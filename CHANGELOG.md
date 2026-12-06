@@ -1,3 +1,11 @@
+## 42.2.0 — Immediate verified food logging with undo
+- Natural-language food statements with a unique local catalogue match, one verified countable serving basis and complete nutrition values now save immediately to Nutrition; no second approval tap is required for this reversible add.
+- Ambiguous matches, missing foods, plural statements without quantity, non-countable servings and incomplete nutrient values continue to ask or stop without writing.
+- Routes food writes through shared OMNI action `nutrition.food.log` with live catalogue revalidation, integer/local data validation, a 60-second duplicate guard, atomic food-entry plus audit persistence, and read-back verification.
+- Shows the saved food, quantity and nutrition summary with a five-minute undo action. Undo is separately explicit, only applies to recent OMNI-created food entries, and leaves the saved food catalogue unchanged.
+- Added action tests for immediate save without explicit confirmation, duplicate suppression, live catalogue changes, undo and rejection of arbitrary/manual records. No IndexedDB schema migration.
+- Updated app version to 42.2.0 and service-worker cache to v56. Physical Android QA remains separate.
+
 ## 42.1.0 — Action history and editable local memories
 - Added a read-only OMNI action-history panel covering finance transactions, budgets, loans, nutrition/training, journal, tasks and preference changes with timestamps, source commands and record references where available.
 - Added direct navigation from relevant audit entries to the owning workspace; opening a workspace never replays an action.
