@@ -39,6 +39,7 @@ describe('OMNI instant food log action',()=>{
     expect(entries[0]).toMatchObject({title:'Banana',quantity:1,unit:'pieces',foodId:foods[0].id,calories:105,protein:1.3,carbs:27,fat:.4,fiber:3.1,sugar:14.4})
     expect(audits).toHaveLength(1)
     expect(audits[0].value).toMatchObject({recordId:entries[0].id,foodId:foods[0].id,confirmed:true,confirmationPolicy:'undo-window'})
+    if(!result.ok)throw new Error('Expected the banana food action to return success.')
     expect(result.undoToken).toBe(entries[0].id)
   })
   it('blocks an immediate repeat banana command after the reference has been saved',async()=>{
@@ -53,25 +54,6 @@ describe('OMNI instant food log action',()=>{
     expect(result.ok).toBe(false)
     expect(result.message).toContain('No duplicate was created')
     expect(await allRecords('foodEntry')).toHaveLength(1)
-  })
-  it('creates a local reference food and diary entry from a banana command on an empty catalogue',async()=>{
-    await db.records.delete('food-banana')
-    const resolved=resolveFoodCapture(await allRecords(),'I ate 1 banana')
-    expect(resolved.status).toBe('ready')
-    if(resolved.status!=='ready')return
-    expect(resolved.food.source).toBe('usda-reference')
-    const result=await executeFoodCapture(resolved,'2026-12-06')
-    expect(result.ok).toBe(true)
-    const foods=await allRecords('food')
-    const entries=await allRecords('foodEntry')
-    const audits=(await allRecords('setting')).filter(item=>item.value?.operation==='nutrition_food_log_create')
-    expect(foods).toHaveLength(1)
-    expect(foods[0]).toMatchObject({title:'Banana',serving:'1 medium banana (118 g)',source:'usda-reference',referenceId:'FDC 173944',calories:105})
-    expect(entries).toHaveLength(1)
-    expect(entries[0]).toMatchObject({title:'Banana',quantity:1,unit:'pieces',foodId:foods[0].id,calories:105,protein:1.3,carbs:27,fat:.4,fiber:3.1,sugar:14.4})
-    expect(audits).toHaveLength(1)
-    expect(audits[0].value).toMatchObject({recordId:entries[0].id,foodId:foods[0].id,confirmed:true,confirmationPolicy:'undo-window'})
-    expect(result.undoToken).toBe(entries[0].id)
   })
   it('suppresses an immediate repeat banana command after storing its reference',async()=>{
     await db.records.delete('food-banana')
