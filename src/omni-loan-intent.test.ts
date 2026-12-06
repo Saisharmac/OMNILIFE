@@ -12,7 +12,7 @@ describe('OMNI loan intent',()=>{
     if(r.status==='ready')expect(r.draft).toMatchObject({title:'Home Loan',principal:2500000,outstanding:2050000,interest:8.5,emi:22000,frequency:'Yearly',defaultedFrequency:false})
   })
   it('asks for missing financial values rather than guessing',()=>{
-    expect(parseLoanIntent([],'Add a car loan from SBI','2026-12-06')).toMatchObject({status:'missing',missing:['original principal (₹)','current outstanding principal (₹)','annual interest rate (%)','EMI (₹)']})
+    expect(parseLoanIntent([],'Add a car loan from SBI')).toMatchObject({status:'missing',missing:['original principal (₹)','current outstanding principal (₹)','annual interest rate (%)','EMI (₹)']})
   })
   it('rejects outstanding principal greater than original principal',()=>{
     expect(parseLoanIntent([],'Add a personal loan principal ₹2 lakh, outstanding ₹3 lakh, interest 10%, EMI ₹8000')).toMatchObject({status:'invalid'})
