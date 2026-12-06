@@ -1,6 +1,7 @@
 /** Nutrition, journal-duration and backup validation helpers. */
 import { minutesBetween } from './domain-calendar'
 import { numeric, type PlainRecord } from './domain-finance'
+import { deriveNutritionEnergy } from './domain-nutrition'
 
 export interface NutritionTotals {
   calories: number
@@ -12,10 +13,15 @@ export interface NutritionTotals {
   waterGlasses: number
 }
 
-export function scaleFoodMacros(perServing: PlainRecord, servings: unknown): Record<string, number> {
+export function scaleFoodMacros(perServing: PlainRecord, servings: unknown): Record<string, number | null> {
   const multiplier = Math.max(0, numeric(servings))
-  const fields = ['calories', 'protein', 'carbs', 'fat', 'fiber', 'sugar']
-  return Object.fromEntries(fields.map(field => [field, Math.round(numeric(perServing[field]) * multiplier * 100) / 100]))
+  const energy = deriveNutritionEnergy(perServing)
+  const fields = ['protein', 'carbs', 'fat', 'fiber', 'sugar']
+  const scaled = Object.fromEntries(fields.map(field => {
+    const value = perServing[field]
+    return [field, value === null || value === undefined || value === '' ? null : Math.round(numeric(value) * multiplier * 100) / 100]
+  }))
+  return { calories: energy.calories === null ? null : Math.round(energy.calories * multiplier * 100) / 100, ...scaled }
 }
 
 export function nutritionTotals(entries: PlainRecord[]): NutritionTotals {
