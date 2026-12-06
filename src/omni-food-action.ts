@@ -82,10 +82,17 @@ function registerFoodActions():void {
           if(validationError)return {ok:false,message:validationError}
           if(duplicateId)return {ok:false,message:'This same food statement was already logged in the last minute. No duplicate was created.'}
           const saved=await db.records.get(recordId),audit=await db.records.get(auditId)
-          if(!saved||saved.kind!=='foodEntry'||saved.foodId!==foodId||
+          if(!saved||saved.kind!=='foodEntry'||saved.foodId!==savedFoodId||
             Number(saved.calories)!==macros.calories||Number(saved.quantity)!==quantity||
-            !audit||audit.value?.recordId!==recordId||audit.value?.operation!=='nutrition_food_log_create'){
+            !audit||audit.value?.recordId!==recordId||audit.value?.foodId!==savedFoodId||
+            audit.value?.operation!=='nutrition_food_log_create'){
             throw new Error('The food entry and action receipt could not both be verified after saving.')
+          }
+          if(rechecked.food.source==='usda-reference'){
+            const savedReference=await db.records.get(savedFoodId)
+            if(!savedReference||savedReference.kind!=='food'||savedReference.source!=='usda-reference'){
+              throw new Error('The reference food was not saved in the local catalogue.')
+            }
           }
           return {ok:true,message:'Food entry saved and verified.',recordIds:[recordId,auditId],undoToken:recordId}
         }catch(error){
