@@ -24,7 +24,9 @@ function isSingleCountableServing(serving:string,foodQuery:string):boolean {
   if(/^(?:piece|pieces|pc|pcs|unit|units)\b/.test(description)) return true
   description=description.replace(/^(?:small|medium|large|whole)\s+/,'')
   const normalizedDescription=norm(description)
-  const descriptionWords=normalizedDescription.split(' ')\n  const queryWords=foodQuery.split(' ')\n  return descriptionWords[descriptionWords.length-1]===queryWords[queryWords.length-1]
+  const descriptionWords=normalizedDescription.split(' ')
+  const queryWords=foodQuery.split(' ')
+  return descriptionWords[descriptionWords.length-1]===queryWords[queryWords.length-1]
 }
 
 export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture {
