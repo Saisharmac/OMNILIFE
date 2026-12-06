@@ -118,8 +118,9 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   // A duration-task planner may materialize daily work blocks as child records.
   // They are allocations, not new obligations. Legacy and recurring records
   // remain independent unless explicitly marked as a plan allocation.
-  const allocations = concrete.filter(task => task.planAllocation === true || task.allocationType === 'daily')
-  const obligations = concrete.filter(task => !allocations.includes(task))
+  const isAllocation = (task: TaskLike) => task.planAllocation === true || task.allocationType === 'daily'
+  const allocations = concrete.filter(task => isAllocation(task) && task.archived !== true)
+  const obligations = concrete.filter(task => !isAllocation(task))
   const uniqueKeys = new Set(obligations.filter(task => normalizeTaskStatus(task.status) !== 'Cancelled').map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || task.id || '')))
   const completed = obligations.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
   const cancelled = obligations.filter(task => normalizeTaskStatus(task.status) === 'Cancelled').length
@@ -129,7 +130,7 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   const notStarted = obligations.filter(task => ['Inbox', 'Not started'].includes(normalizeTaskStatus(task.status))).length
   const dueToday = activeTasks.filter(task => taskDueDate(task) === today).length
   const allocationGroups = new Set(allocations.map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || '')))
-  const plannedToday = concrete.filter(task => {
+  const plannedToday = concrete.filter(task => task.archived !== true).filter(task => {
     if (taskScheduledDate(task) !== today) return false
     if (task.planAllocation === true || task.allocationType === 'daily') return true
     if (!isTaskActive(task)) return false
