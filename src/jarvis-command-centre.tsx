@@ -22,6 +22,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [checkIn,setCheckIn]=useState<RecordBase|null>(null)
   const [checkInAnswer,setCheckInAnswer]=useState('')
   const recognition=useRef<SpeechRecognitionLike|null>(null)
+  const nextCheckAt=useRef(0)
   const active=useRef(true)
   const today=iso(new Date())
   const tomorrowTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&r.date===tomorrow()&&!['Completed','Cancelled'].includes(r.status||'')),[records])
@@ -40,15 +41,18 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       if(hour<start||hour>=end)return
       const key='jarvis-next-checkin'
       const saved=records.find(r=>r.kind==='setting'&&r.title===key)
-      const due=Number(saved?.value?.at||0)
+      const due=Math.max(Number(saved?.value?.at||0),nextCheckAt.current)
       if(due&&Date.now()<due)return
-      const snooze=records.find(r=>r.kind==='setting'&&r.title==='jarvis-checkin-snooze')?.value?.until\n      if(snooze&&Date.now()<new Date(snooze).getTime())return\n      const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
+      const snooze=records.find(r=>r.kind==='setting'&&r.title==='jarvis-checkin-snooze')?.value?.until
+      if(snooze&&Date.now()<new Date(snooze).getTime())return
+      const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
       const dayHabits=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed))
       const pick=candidates[0]||null
       if(pick){setCheckIn(pick);setCheckInAnswer('');await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:pick.id,shownAt:new Date().toISOString()}})}
       else if(dayHabits.length){const habit=dayHabits[0];setCheckIn({id:habit.id,kind:'setting',title:habit.value.name||'Habit',value:{habitId:habit.id}} as RecordBase);setCheckInAnswer('')}
       const minutes=Number(pref.minIntervalMinutes??75)+Math.floor(Math.random()*Math.max(1,Number(pref.randomRangeMinutes??75)))
       const next=Date.now()+minutes*60000
+      nextCheckAt.current=next
       if(saved)await updateRecord(saved.id,{value:{at:next}})
       else await addRecord({kind:'setting',title:key,value:{at:next}})
     }
@@ -59,7 +63,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener('visibilitychange',resume)}
   },[records,checkIn,today,openTasks,habits])
 
-  useEffect(()=>{if(checkIn)onNotice(`JARVIS check-in: Did you complete “${checkIn.title}”? Open the JARVIS workspace to respond.`)},[checkIn?.id])\n  function say(text:string){
+  useEffect(()=>{if(checkIn)onNotice(`JARVIS check-in: Did you complete “${checkIn.title}”? Open the JARVIS workspace to respond.`)},[checkIn?.id])
+  function say(text:string){
     if(!('speechSynthesis'in window)){setVoiceError('Speech playback is not supported in this browser.');return}
     window.speechSynthesis.cancel()
     const utterance=new SpeechSynthesisUtterance(text)
@@ -89,7 +94,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     await addRecord({kind:'setting',title:'jarvis-message',date:today,value:{role,text,createdAt:new Date().toISOString()}})
   }
   function parseTasks(text:string):DraftTask[]{
-    const parts=text.split(/[,;\n]|\band then\b|\balso\b/i).map(clean).filter(Boolean)
+    const parts=text.split(/[,;
+]|\band then\b|\balso\b/i).map(clean).filter(Boolean)
     return parts.map(title=>({title:title.replace(/^(tomorrow|i will|i'll|need to|want to|add|create)\s+/i,''),date:tomorrow(),priority:/urgent|important|must/i.test(title)?'High':'Medium'})).filter(x=>x.title.length>1).slice(0,12)
   }
   async function handle(raw:string){
