@@ -1,3 +1,11 @@
+## 39.0.0 — OMNI journal capture
+- Added deterministic natural-language journal capture for common activity statements with explicit minute/hour durations.
+- Captures original sentence, date, category and duration, then presents a review-before-save proposal.
+- Does not fabricate start/end times or infer an exact schedule from a duration-only sentence.
+- Approved entries are saved to Hourly Journal and receive a local action-audit record.
+- Added tests for study, work and duration validation; no IndexedDB schema migration.
+- Updated service-worker cache to v46.
+
 ## 38.0.0 — Deterministic task intent parsing
 - Replaced the limited task title/date/time extraction with a deterministic parser for task names, Low/Medium/High/Urgent priority, ISO and natural-language dates, 12-hour start times and durations.
 - Supports explicit ordinal dates such as “7th Dec 2026” and morning time phrasing such as “starting at morning 5 am”.
