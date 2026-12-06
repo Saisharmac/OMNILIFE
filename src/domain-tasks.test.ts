@@ -80,6 +80,16 @@ describe('task summary accounting', () => {
     expect(result.upcoming).toBe(1)
   })
 
+  it('counts a dated recurring master as its first occurrence, but not as an extra rule row', () => {
+    const result = summarizeTasks([
+      task('weekly first occurrence', { status: 'Completed', date: '2026-12-06', recurrence: 'Weekly', recurrenceDay: 'Sunday' }),
+    ], '2026-12-06')
+    expect(result).toMatchObject({
+      completed: 1, total: 1, percent: 100, recurringSchedules: 1,
+      progressCompleted: 1, progressDenominator: 1,
+    })
+  })
+
   it('excludes cancelled work from the completion denominator but counts deferred as unfinished', () => {
     expect(summarizeTasks([
       task('done', { status: 'Completed' }),
