@@ -63,6 +63,21 @@ export async function exportAll(){
   return{app:'OMNILIFE',schemaVersion:3,exportedAt:stamp(),records,excludedSensitiveSettings:all.length-records.length}
 }
 
+export async function sanitizeStoredBackups(){
+  const snapshots=await db.backups.toArray()
+  let updated=0
+  for(const snapshot of snapshots){
+    const payload=snapshot.payload
+    if(!payload||!Array.isArray(payload.records))continue
+    const records=payload.records.filter((record:RecordBase)=>!isSensitiveSetting(record))
+    if(records.length!==payload.records.length){
+      await db.backups.update(snapshot.id,{payload:{...payload,records,excludedSensitiveSettings:(payload.excludedSensitiveSettings||0)+(payload.records.length-records.length)}})
+      updated++
+    }
+  }
+  return updated
+}
+
 export async function importAll(payload:any,mode:'replace'|'merge'){
   if(!payload||payload.app!=='OMNILIFE'||!Array.isArray(payload.records)) throw new Error('This is not a valid OMNILIFE backup.')
   if(payload.schemaVersion!=null&&(!Number.isInteger(payload.schemaVersion)||payload.schemaVersion<1||payload.schemaVersion>3)) throw new Error('This backup uses an unsupported OMNILIFE data version.')
