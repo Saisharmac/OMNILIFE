@@ -69,6 +69,12 @@ describe('finance calculations', () => {
     expect(summary.assetsMinor).toBe(35000)
   })
 
+  it('does not let a negative liability inflate net worth', () => {
+    const summary = summarizeFinance([], [], [], [{ outstanding: -500, outstandingMinor: -50000 }], '2026-12')
+    expect(summary.liabilitiesMinor).toBe(0)
+    expect(summary.netWorthMinor).toBe(0)
+  })
+
   it('returns no savings rate when the selected month has no income', () => {
     const summary = summarizeFinance([], [{ transactionType: 'Income', date: '2026-11', amount: 100 }], [], [], '2026-12')
     expect(summary.savingsRate).toBeNull()
