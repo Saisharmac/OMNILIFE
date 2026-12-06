@@ -30,6 +30,7 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
         <div className="task-schedule-list">
           {schedules.map(schedule => {
             const generated = occurrences.filter(item => item.recurrenceSource === schedule.id)
+            const futureGenerated = generated.filter(item => taskScheduledDate(item) > today)
             const paused = isRecurringSchedulePaused(schedule)
             const upcoming = paused ? [] : generated
               .filter(item => taskScheduledDate(item) >= today && !(taskDueDate(item) && taskDueDate(item) < today) && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(item.status)))
@@ -37,7 +38,7 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
             const next = upcoming[0]
             const cadence = schedule.recurrence === 'Weekly'
               ? 'Weekly · ' + (schedule.recurrenceDay || 'weekday not set')
-              : 'Every ' + String(schedule.recurrence || '—').toLowerCase()
+              : schedule.recurrence === 'Daily' ? 'Every day' : schedule.recurrence === 'Monthly' ? 'Every month' : schedule.recurrence === 'Yearly' ? 'Every year' : 'Repeats ' + String(schedule.recurrence || '—').toLowerCase()
             const startDate = taskScheduledDate(schedule)
             const startValue = String(schedule.start || '')
             const endValue = String(schedule.end || '')
@@ -49,7 +50,7 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
                   <span>{cadence} · {schedule.priority || 'Medium'} priority</span>
                   <small>First occurrence / anchor: {displayDate(startDate)} · {timeBlock}</small>
                   <small>
-                    {generated.length} future {generated.length === 1 ? 'instance' : 'instances'} generated
+                    {futureGenerated.length} future {futureGenerated.length === 1 ? 'instance' : 'instances'} generated
                     {next ? ' · Next: ' + displayDate(taskScheduledDate(next)) : ' · No upcoming unfinished instance'}
                   </small>
                   {paused ? <small className="task-schedule-cancelled">Paused schedule · no new instances will be generated; existing instances remain</small> : <small className="task-schedule-active">Active schedule · future instances continue to generate</small>}
