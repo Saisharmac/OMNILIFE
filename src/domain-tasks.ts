@@ -82,8 +82,9 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   const scheduledToday = activeTasks.filter(task => taskScheduledDate(task) === today).length
   const dueToDate = concrete.filter(task => {
     if (normalizeTaskStatus(task.status) === 'Cancelled') return false
-    const workDate = taskScheduledDate(task) || taskDueDate(task)
-    return !workDate || workDate <= today
+    const scheduled = taskScheduledDate(task)
+    const due = taskDueDate(task)
+    return (!scheduled && !due) || Boolean((scheduled && scheduled <= today) || (due && due <= today))
   })
   const progressCompleted = dueToDate.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
   const progressDenominator = dueToDate.length
