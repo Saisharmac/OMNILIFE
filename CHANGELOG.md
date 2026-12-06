@@ -1,3 +1,12 @@
+## 41.1.0 — Natural-language budget capture
+- Added deterministic budget parsing for category, monthly rupee limit and month, including named months and ISO year-month values.
+- Defaults an unstated month to the current local month and shows that default clearly in the proposal.
+- Requires a recognized category and explicit positive amount; rejects malformed months and existing category/month budgets instead of silently overwriting or duplicating them.
+- Routes budget creation through shared OMNI action `finance.budget.create` with explicit confirmation, positive amount/paise validation, atomic budget-plus-audit writes, idempotency and read-back verification.
+- Budget actions update only the local tracking ledger; they do not move, reserve or spend money. No IndexedDB schema migration.
+- Added parser and registry integration tests for named/default months, missing amount/category, invalid month, existing budget, confirmation and audit persistence.
+- Updated app version to 41.1.0 and service-worker cache to v52.
+
 ## 41.0.0 — Account-aware OMNI Finance foundation
 - Added deterministic natural-language parsing for local income, expense and internal-transfer proposals using existing saved account records only.
 - Captures a concise transaction description, amount in integer paise, category, local date, and exact saved account IDs; recognizes selected categories and supports local “yesterday”/ISO dates.
