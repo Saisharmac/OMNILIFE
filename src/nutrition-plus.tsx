@@ -167,7 +167,7 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
   const brand=String(input.brand||'').trim()
   const editing=foodEditId?await db.records.get(foodEditId):undefined
   const existing=editing||await db.records.where('kind').equals('food').filter(item=>String(item.title||'').trim().toLowerCase()===title.toLowerCase()&&String(item.brand||'').trim().toLowerCase()===brand.toLowerCase()&&String(item.serving||'')===String(input.serving||'1 serving')).first()
-  const patch={...input,kind:'food' as const,title,brand,active:true,pinned:existing?.pinned??true,updatedAt:new Date().toISOString()}
+  const patch={...input,kind:'food' as const,title,brand,source:existing?.source||input.source,category:existing?.category||input.category,active:true,pinned:existing?.pinned??true,editedByUser:Boolean(existing)||Boolean(input.editedByUser),updatedAt:new Date().toISOString()}
   if(existing){await updateRecord(existing.id,patch);return {...existing,...patch}}
   return await addRecord(patch)
  }
@@ -180,7 +180,7 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
   try{
    await db.transaction('rw',db.records,async()=>{
     const saved=await upsertFoodLibrary({title,brand:foodBrand,serving,calories:energy.calories,energySource:energy.source,protein:macros.protein??null,carbs:macros.carbs??null,fat:macros.fat??null,fiber:foodFiber===''?null:n(foodFiber),sugar:foodSugar===''?null:n(foodSugar),source:'manual-entry',category:'Snack',nutritionIncomplete:macros.protein===undefined||macros.carbs===undefined||macros.fat===undefined,pinned:true})
-    await addRecord({kind:'foodEntry',title,foodId:saved.id,meal:'Snack',quantity:1,unit:'servings',date:today(),calories:energy.calories,energySource:energy.source,protein:macros.protein??0,carbs:macros.carbs??0,fat:macros.fat??0,fiber:foodFiber===''?null:n(foodFiber),sugar:foodSugar===''?null:n(foodSugar),foodType:'everyday-food',sourceFoodId:saved.id,nutritionIncomplete:macros.protein===undefined||macros.carbs===undefined||macros.fat===undefined})
+    await addRecord({kind:'foodEntry',title,foodId:saved.id,meal:saved.foodType==='meal-template'?'Other':'Snack',quantity:1,unit:'servings',date:today(),calories:energy.calories,energySource:energy.source,protein:macros.protein??0,carbs:macros.carbs??0,fat:macros.fat??0,fiber:foodFiber===''?null:n(foodFiber),sugar:foodSugar===''?null:n(foodSugar),foodType:saved.foodType||'everyday-food',sourceFoodId:saved.id,nutritionIncomplete:macros.protein===undefined||macros.carbs===undefined||macros.fat===undefined})
    })
    setFoodName('');setFoodKcal('');setFoodProtein('');setFoodCarbs('');setFoodFat('');setFoodFiber('');setFoodSugar('');setFoodBrand('');setFoodServing('1 serving');setFoodEditId('')
    await onRefresh();onNotice('Food saved to your pinned library and logged to today’s diary.')
