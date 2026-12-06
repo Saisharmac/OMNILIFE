@@ -1,3 +1,12 @@
+## 42.2.1 — Banana reference logging and UPI bank parsing
+- Makes `I ate 1 banana` work even with an empty personal food catalogue, using a clearly labelled USDA FoodData Central medium-banana reference (118 g, FDC 173944).
+- On the user's explicit food statement, the shared `nutrition.food.log` action verifies the live serving and macros, stores the reference food in the local catalogue, writes the matching Nutrition diary entry and action audit atomically, and returns an undo token. The five-minute undo removes only the diary entry, not the catalogue food.
+- Uses the canonical food reference ID for idempotency so repeating the same sentence within the one-minute duplicate window is suppressed even after the reference item has been added to the catalogue.
+- Parses `I spent 10rs on food from UPI Indus Bank` by separating UPI as payment method from the source bank account. Matches a unique saved Indus/IndusInd account, requests disambiguation when multiple saved accounts match, and stores UPI with the confirmed transaction.
+- Keeps financial writes review-and-confirm; the food log is an immediate, local, reversible action with five-minute undo.
+- Added regression coverage for empty-catalogue banana logging, linked catalogue/diary/audit records, repeat suppression, the exact UPI expense phrasing and payment-method persistence. No IndexedDB schema migration.
+- Updated app version to 42.2.1 and service-worker cache to v57.
+
 ## 42.2.0 — Immediate verified food logging with undo
 - Natural-language food statements with a unique local catalogue match, one verified countable serving basis and complete nutrition values now save immediately to Nutrition; no second approval tap is required for this reversible add.
 - Ambiguous matches, missing foods, plural statements without quantity, non-countable servings and incomplete nutrient values continue to ask or stop without writing.
