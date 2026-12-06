@@ -69,7 +69,7 @@ export default function DailyReviewPanel({ date, onDateChange, tasks, events, va
     setDraft(normalizeDailyReview(value))
     setSaved(false)
     setError('')
-  }, [date])
+  }, [date, value])
 
   const allocationRows = tasks.filter(task => task.planAllocation === true || task.allocationType === 'daily')
   const allocatedMasterIds = new Set(allocationRows.map(task => String(task.planGroupId || task.masterTaskId || '')).filter(Boolean))
@@ -80,7 +80,7 @@ export default function DailyReviewPanel({ date, onDateChange, tasks, events, va
     return taskOccursOnDate(task, date)
   })
   const completedTasks = dayTasks.filter(task => task.status === 'Completed').length
-  const dayEvents = events.filter(event => event.date === date)
+  const dayEvents = events.filter(event => eventOccursOnDate(event, date))
   const progress = dailyReviewProgress(draft)
 
   const change = (key: keyof DailyReviewData, text: string) => {
