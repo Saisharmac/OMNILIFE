@@ -10,6 +10,7 @@ import { findScheduleConflicts } from './domain-schedule'
 import { parseTaskIntent } from './omni-task-intent'
 import { parseJournalIntent, type JournalIntent } from './omni-journal-intent'
 import { resolveFoodCapture } from './omni-food-capture'
+import { executeFoodCapture, undoFoodCapture } from './omni-food-action'
 import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance-intent'
 import { executeFinanceAction } from './omni-finance-action'
 import { parseBudgetIntent, type BudgetDraft } from './omni-budget-intent'
@@ -24,6 +25,7 @@ type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onR
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
 type NutritionDraft = { kind:'supplement'; supplementId:string; name:string; dose:number; unit:string } | { kind:'workout'; exercise:string; trainingType:string; muscleGroups:string[]; sets:number; reps:number; weightKg:number; rpe:number; durationMinutes:number } | { kind:'food'; foodId:string; name:string; quantity:number; unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number; sugar:number; sourceText:string }
 type FinanceDraft = FinanceTransactionDraft
+type FoodUndoReceipt = { recordId:string; name:string; quantity:number; calories:number; protein:number; loggedAt:string }
 type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -59,6 +61,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [memoryDraft,setMemoryDraft]=useState('')
   const [memoryEditId,setMemoryEditId]=useState('')
   const [nutritionDraft,setNutritionDraft]=useState<NutritionDraft|null>(null)
+  const [foodUndoReceipt,setFoodUndoReceipt]=useState<FoodUndoReceipt|null>(null)
   const [journalDraft,setJournalDraft]=useState<JournalIntent|null>(null)
   const [financeDraft,setFinanceDraft]=useState<FinanceDraft|null>(null)
   const [budgetDraft,setBudgetDraft]=useState<BudgetDraft|null>(null)
@@ -367,9 +370,22 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     if(/^(?:i\s+(?:ate|had|consumed)|ate|had|consumed)\s+|^(?:log|record|add)\s+\d/i.test(text)){
       const result=resolveFoodCapture(records,text)
       if(result.status==='ready'){
-        setNutritionDraft({kind:'food',foodId:result.food.id,name:result.food.title,quantity:result.quantity,unit:result.unit,calories:result.macros.calories||0,protein:result.macros.protein||0,carbs:result.macros.carbs||0,fat:result.macros.fat||0,fiber:result.macros.fiber||0,sugar:result.macros.sugar||0,sourceText:result.sourceText})
-        const response='I matched '+result.quantity+' servings of '+result.food.title+' in your saved food catalogue and scaled its saved nutrition values. Review and approve to log.'
-        await persistMessage('jarvis',response);say(response);return
+        const saved=await executeFoodCapture(result,today)
+        if(!saved.ok){
+          const response='I could not log '+result.food.title+': '+saved.message
+          await persistMessage('jarvis',response);say(response);onNotice(saved.message);return
+        }
+        const recordId=saved.undoToken
+        if(!recordId){
+          const response='The food record was saved, but an undo receipt was not returned. Open Nutrition to verify the entry.'
+          await persistMessage('jarvis',response);say(response);onNotice(response);await onRefresh();return
+        }
+        setNutritionDraft(null)
+        setFoodUndoReceipt({recordId,name:result.food.title,quantity:result.quantity,calories:result.macros.calories,protein:result.macros.protein,loggedAt:new Date().toISOString()})
+        await onRefresh()
+        const response='Logged '+result.quantity+' '+(result.quantity===1?'piece':'pieces')+' of '+result.food.title+' in Nutrition using your saved catalogue values ('+result.macros.calories+' kcal, '+result.macros.protein+' g protein). You can undo this entry from the confirmation card for five minutes.'
+        await persistMessage('jarvis',response);say(response);onNotice('Logged '+result.food.title+' in Nutrition.')
+        return
       }
       if(result.status==='ambiguous'){const response='I found multiple matches: '+result.matches.join(', ')+'. Please specify which saved food you mean.';await persistMessage('jarvis',response);say(response);return}
       if(result.status==='quantity-ambiguous'){const response='I found '+result.foodName+' in your saved food catalogue. How many did you eat?';await persistMessage('jarvis',response);say(response);return}
@@ -594,6 +610,16 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     const response='Confirmed. I recorded the '+savedDraft.transactionType.toLowerCase()+' of '+amount+' in local Finance. '+(savedDraft.transactionType==='Transfer'?'This updates your OMNILIFE account ledger only; it does not move money between real bank accounts.':'No bank payment or deposit was initiated.')
     await persistMessage('jarvis',response);say(response);onNotice(response)
   }
+  async function undoFoodLog(){
+    if(!foodUndoReceipt)return
+    const receipt=foodUndoReceipt
+    const result=await undoFoodCapture(receipt.recordId,true)
+    if(!result.ok){onNotice(result.message);return}
+    setFoodUndoReceipt(null)
+    await onRefresh()
+    const response='Undone. I removed the recent '+receipt.name+' food entry from Nutrition. The saved food catalogue was not changed.'
+    await persistMessage('jarvis',response);say(response);onNotice('Food log entry undone.')
+  }
   async function approveNutritionAction(){
     if(!nutritionDraft)return
     let recordId=''
@@ -797,6 +823,11 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveFinanceAction()}><ShieldCheck size={15}/> Confirm and save</button><button className="secondary-btn" onClick={()=>setFinanceDraft(null)}>Discard</button></div>
     </section>}
     {journalDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed journal entry</h3><p>Review the captured activity. No start or end time has been assumed.</p></div></div><div className="compact-row"><div className="row-grow"><b>{journalDraft.title}</b><small>{journalDraft.date} · {journalDraft.category} · {journalDraft.durationMinutes} minutes</small><small>{journalDraft.actual}</small></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveJournalAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setJournalDraft(null)}>Discard</button></div></section>}
+    {foodUndoReceipt&&<section className="panel" style={{borderColor:'#22c55e'}}>
+      <div className="panel-title"><div><div className="eyebrow" style={{color:'#22c55e'}}>NUTRITION · SAVED</div><h3>Food logged successfully</h3><p>This entry is in your local Nutrition diary.</p></div></div>
+      <div className="compact-row"><div className="row-grow"><b>{foodUndoReceipt.quantity} {foodUndoReceipt.quantity===1?'piece':'pieces'} · {foodUndoReceipt.name}</b><small>{foodUndoReceipt.calories} kcal · {foodUndoReceipt.protein} g protein · Saved {new Date(foodUndoReceipt.loggedAt).toLocaleTimeString()}</small><small>Undo is available for five minutes. The saved food catalogue will not be changed.</small></div></div>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Open Nutrition</button><button className="secondary-btn" onClick={()=>void undoFoodLog()}>Undo food log</button><button className="icon-btn" aria-label="Dismiss food confirmation" onClick={()=>setFoodUndoReceipt(null)}>×</button></div>
+    </section>}
     {nutritionDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed nutrition / training log</h3><p>Review this local action. Nothing is written until approval.</p></div></div>{nutritionDraft.kind==='supplement'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.name}</b><small>{nutritionDraft.dose} {nutritionDraft.unit} · 0 kcal · supplement record</small></div></div>:nutritionDraft.kind==='workout'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.exercise}</b><small>{nutritionDraft.trainingType} · {nutritionDraft.sets} sets × {nutritionDraft.reps} reps · {nutritionDraft.weightKg} kg · RPE {nutritionDraft.rpe} · {nutritionDraft.durationMinutes} min</small><small>Muscle groups: {nutritionDraft.muscleGroups.join(', ')||'Not inferred'}</small></div></div>:<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.quantity} {nutritionDraft.unit} · {nutritionDraft.name}</b><small>{nutritionDraft.calories} kcal · {nutritionDraft.protein}g protein · {nutritionDraft.carbs}g carbs · {nutritionDraft.fat}g fat</small><small>Source: {nutritionDraft.sourceText}</small></div></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveNutritionAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setNutritionDraft(null)}>Discard</button></div></section>}{draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
     {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Open Nutrition & Recovery</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
     <section className="panel"><div className="panel-title"><div><h3>Local OMNI memory</h3><p>Review and manage preferences saved on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>{setMemoryEditId('');setMemoryDraft(clean(memoryInput))}}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>{memoryEditId?'Review memory changes':'Proposed memory'}</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>{memoryEditId?'Save changes':'Approve and remember'}</button><button className="secondary-btn" onClick={()=>{setMemoryDraft('');setMemoryEditId('')}}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="secondary-btn" onClick={()=>void editMemory(item)}>Edit</button><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
@@ -808,6 +839,8 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
         finance_budget_create:'Finance budget created',
         finance_loan_create:'Loan record created',
         nutrition_training_log:'Nutrition or training log saved',
+        nutrition_food_log_create:'Food entry logged',
+        nutrition_food_log_undo:'Food entry undone',
         journal_entry_create:'Journal entry created',
         create_tasks:'Task batch created',
         preference_alias_create:'Approved alias created',
