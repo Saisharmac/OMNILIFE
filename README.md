@@ -57,6 +57,14 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Move a task between lanes using the touch-friendly status control; opening a task still uses the existing editor.
 - The board groups the current filtered task results and preserves task IDs, checklist details, dates, priority and existing IndexedDB records.
 
+## OMNILIFE 6.0 daily review
+
+- The Daily Review workspace provides a morning plan and an evening close-out for any selected date.
+- Save the top three outcomes, a protected focus block and a distraction to avoid; finish with wins, lessons and tomorrow’s first action.
+- Date-specific task and event counts are calculated from existing local records.
+- Daily reviews are stored as existing local `setting` records. No new database table, migration or cloud service is introduced.
+- Open Daily Review from **More** or the command palette.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.
