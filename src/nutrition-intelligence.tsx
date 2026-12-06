@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Camera, Search, RefreshCw, Save, Utensils, Sparkles, ShieldCheck } from 'lucide-react'
 import type { RecordBase } from './db'
-import { addRecord, updateRecord } from './db'
+import { addRecord } from './db'
 
 type Food = { name:string; portion:string; quantity:number; unit:string; protein:number; carbs:number; fat:number; fiber:number; sugar:number; micronutrients:Record<string,number|null>; confidence:string; assumptions:string; base?:Record<string,number> }
 type Props = { records:RecordBase[]; onRefresh:()=>Promise<void>; onNotice:(message:string)=>void }
@@ -10,15 +10,12 @@ const field:React.CSSProperties={width:'100%',padding:'10px 12px',borderRadius:1
 const label:React.CSSProperties={display:'grid',gap:6,fontSize:12,color:'var(--muted,#94a3b8)'}
 const grid:React.CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10}
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0
-const keySetting=(records:RecordBase[])=>records.find(r=>r.kind==='setting'&&r.title==='nutrition-ai-key')
 const macroKcal=(p:number,c:number,f:number)=>Math.round(n(p)*4+n(c)*4+n(f)*9)
 async function toBase64(file:File){return await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(file)})}
 function normalizeFoods(items:any[]):Food[]{return (Array.isArray(items)?items:[]).map((f:any)=>({name:String(f.name||'Unidentified food'),portion:String(f.portion||'1 serving'),quantity:1,unit:'servings',protein:n(f.protein),carbs:n(f.carbs),fat:n(f.fat),fiber:n(f.fiber),sugar:n(f.sugar),micronutrients:f.micronutrients&&typeof f.micronutrients==='object'?f.micronutrients:{},confidence:String(f.confidence||'medium'),assumptions:String(f.assumptions||''),base:{protein:n(f.protein),carbs:n(f.carbs),fat:n(f.fat),fiber:n(f.fiber),sugar:n(f.sugar)}}))}
 function scaled(f:Food){const q=Math.max(0,n(f.quantity));const b=f.base||f;const p=n(b.protein)*q,c=n(b.carbs)*q,fat=n(b.fat)*q;return{protein:p,carbs:c,fat,fiber:n(b.fiber)*q,sugar:n(b.sugar)*q,calories:macroKcal(p,c,fat),micronutrients:Object.fromEntries(Object.entries(f.micronutrients||{}).map(([k,v])=>[k,v===null?null:n(v)*q]))}}
 export default function NutritionIntelligence({records,onRefresh,onNotice}:Props){
- const savedKey=keySetting(records)?.value||{}
- const [apiKey,setApiKey]=useState(String(savedKey.key||''))
- const [model,setModel]=useState(String(savedKey.model||'gemini-2.5-flash'))
+ const savedKey=records.find(r=>r.kind==='setting'&&r.title==='nutrition-ai-key')?.value||{}
  const [mode,setMode]=useState<'photo'|'search'>('photo')
  const [photo,setPhoto]=useState<File|null>(null)
  const [dishName,setDishName]=useState('')
@@ -31,11 +28,11 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
  const [error,setError]=useState('')
  const [limitations,setLimitations]=useState('')
  const [consent,setConsent]=useState(false)
- useEffect(()=>{setApiKey(String(savedKey.key||''));setModel(String(savedKey.model||'gemini-2.5-flash'))},[savedKey.key,savedKey.model])
  const totals=useMemo(()=>foods.reduce((a,f)=>{const v=scaled(f);return{calories:a.calories+v.calories,protein:a.protein+v.protein,carbs:a.carbs+v.carbs,fat:a.fat+v.fat,fiber:a.fiber+v.fiber,sugar:a.sugar+v.sugar}},{calories:0,protein:0,carbs:0,fat:0,fiber:0,sugar:0}),[foods])
- async function saveKey(){const old=keySetting(records);const value={key:apiKey.trim(),model};if(old)await updateRecord(old.id,{value});else await addRecord({kind:'setting',title:'nutrition-ai-key',value});await onRefresh();onNotice('Nutrition AI key saved locally in this browser.')}
  async function requestAnalysis(kind:'photo'|'search', correction=''){
-  if(!apiKey.trim()){setError('Add your Gemini API key first.');return}
+  const apiKey=String(savedKey.key||'').trim()
+  const model=String(savedKey.model||'gemini-2.5-flash')
+  if(!apiKey){setError('Add your Gemini API key in Settings → AI provider and integrations.');return}
   if(kind==='photo'&&!photo){setError('Choose a meal photo first.');return}
   if(kind==='search'&&!foodQuery.trim()){setError('Enter a food or dish name to search.');return}
   if(!consent){setError('Confirm that you want to send this photo or food query to Google Gemini for analysis.');return}
@@ -55,7 +52,6 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
    if(!normalized.length)throw new Error('No food items returned. Try a clearer photo or more specific food name.')
    if(kind==='search')normalized[0].quantity=Math.max(0.1,n(searchQuantity)/(searchUnit==='g'||searchUnit==='ml'?100:1))
    setFoods(normalized);setSource(kind);setLimitations(String(parsed.limitations||''))
-   const old=keySetting(records);const value={key:apiKey.trim(),model};if(old)await updateRecord(old.id,{value});else await addRecord({kind:'setting',title:'nutrition-ai-key',value})
    await onRefresh()
   }catch(e:any){setError(e.message||'Could not analyse the food.')}finally{setBusy(false)}
  }
@@ -63,8 +59,7 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
  async function logMeal(){if(!foods.length)return;const mealName=dishName.trim()||(source==='search'?foodQuery.trim():foods.map(f=>f.name).join(' + '));for(const f of foods){const v=scaled(f);const d=new Date();await addRecord({kind:'foodEntry',title:f.name,meal:'Other',dishName:mealName,quantity:f.quantity,unit:f.unit||'servings',date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),calories:v.calories,protein:v.protein,carbs:v.carbs,fat:v.fat,fiber:v.fiber,sugar:v.sugar,micronutrients:v.micronutrients,portion:f.portion,confidence:f.confidence,assumptions:f.assumptions,foodType:source==='photo'?'ai-photo-estimate':'ai-food-search',analysisSource:source,estimated:true})}await onRefresh();setFoods([]);setPhoto(null);setError('');onNotice('Reviewed meal logged to your local food diary.')}
  return <section style={panel}>
   <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap'}}><div><div style={{display:'flex',alignItems:'center',gap:8,color:'#67d8ff',fontSize:11,fontWeight:750,letterSpacing:1.2}}><Sparkles size={16}/> FOOD INTELLIGENCE STUDIO</div><h3 style={{margin:'8px 0 4px'}}>Analyse, correct and log a meal</h3><p className="muted-note">AI nutrition values are estimates. Review every food and serving before it enters your diary.</p></div><ShieldCheck size={21}/></div>
-  <div style={grid}><label style={label}>Gemini API key · local only<input style={field} type="password" value={apiKey} onChange={e=>setApiKey(e.target.value)} placeholder="Paste your key"/></label><label style={label}>Gemini model<input style={field} value={model} onChange={e=>setModel(e.target.value)}/></label></div>
-  <button className="secondary-btn" style={{marginTop:10}} onClick={saveKey}>Save API key locally</button>
+  <p className="muted-note">{String(savedKey.key||'').trim()?'Gemini is configured centrally in Settings.':'Configure Gemini in Settings → AI provider and integrations. Manual meal logging remains available without AI.'}</p>
   <div style={{display:'flex',gap:8,margin:'16px 0 12px',flexWrap:'wrap'}}><button className={mode==='photo'?'primary-btn':'secondary-btn'} onClick={()=>{setMode('photo');setError('')}}><Camera size={15}/> Photo analysis</button><button className={mode==='search'?'primary-btn':'secondary-btn'} onClick={()=>{setMode('search');setError('')}}><Search size={15}/> Search food without photo</button></div>
   {mode==='photo'?<div style={grid}><label style={label}>Dish name / context<input style={field} value={dishName} onChange={e=>setDishName(e.target.value)} placeholder="e.g. homemade chicken biryani"/></label><label style={label}>Upload or take a food photo<input style={field} type="file" accept="image/*" capture="environment" onChange={e=>{setPhoto(e.target.files?.[0]||null);setFoods([])}}/></label></div>:<div style={grid}><label style={label}>Food name / dish<input style={field} value={foodQuery} onChange={e=>setFoodQuery(e.target.value)} placeholder="e.g. 2 masala dosa with sambar"/></label><label style={label}>Quantity<input style={field} type="number" min="0.1" step="0.1" value={searchQuantity} onChange={e=>setSearchQuantity(e.target.value)}/></label><label style={label}>Unit<select style={field} value={searchUnit} onChange={e=>setSearchUnit(e.target.value)}><option>servings</option><option>g</option><option>ml</option><option>pieces</option><option>cups</option><option>bowls</option><option>plates</option></select></label></div>}
   <label style={{display:'flex',alignItems:'flex-start',gap:8,fontSize:11,color:'#9fb0c4',marginTop:12}}><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I approve sending this selected photo or food query to Google Gemini for this analysis. Other diary records are not sent.</label>
