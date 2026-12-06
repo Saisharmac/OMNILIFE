@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarDays, Check, Clock3, Moon, Save, Sun, Target } from 'lucide-react'
 import type { RecordBase } from './db'
-import { taskOccursOnDate } from './domain-calendar'
+import { eventOccursOnDate, taskOccursOnDate } from './domain-calendar'
 
 export const REVIEW_FIELDS = [
   { key: 'topOne', label: 'Most important outcome', section: 'morning', hint: 'What would make today feel meaningful?' },
