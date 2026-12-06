@@ -1,0 +1,63 @@
+import type { RecordBase } from './db'
+import { compareTasksByDueDate } from './task-board'
+import { normalizeTaskStatus, taskScheduledDate } from './domain-tasks'
+
+interface Props {
+  schedules: RecordBase[]
+  occurrences: RecordBase[]
+  today: string
+  onEdit: (schedule: RecordBase) => void
+}
+
+function displayDate(value: string): string {
+  if (!value) return 'Not set'
+  const date = new Date(value + 'T12:00:00')
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+export default function RecurringSchedulesPanel({ schedules, occurrences, today, onEdit }: Props) {
+  return (
+    <section className="panel task-schedules-panel">
+      <div className="task-schedules-heading">
+        <div>
+          <div className="panel-title">
+            <div><h3>Recurring schedules</h3><p>Reusable rules that create dated task instances. A schedule is not a completed task.</p></div>
+          </div>
+        </div>
+        <span className="task-schedule-count">{schedules.length} {schedules.length === 1 ? 'schedule' : 'schedules'}</span>
+      </div>
+      {schedules.length ? (
+        <div className="task-schedule-list">
+          {schedules.map(schedule => {
+            const generated = occurrences.filter(item => item.recurrenceSource === schedule.id)
+            const upcoming = generated
+              .filter(item => taskScheduledDate(item) >= today && !['Completed', 'Cancelled'].includes(normalizeTaskStatus(item.status)))
+              .sort(compareTasksByDueDate)
+            const next = upcoming[0]
+            const cadence = schedule.recurrence === 'Weekly'
+              ? 'Weekly · ' + (schedule.recurrenceDay || 'weekday not set')
+              : 'Every ' + String(schedule.recurrence || '—').toLowerCase()
+            const cancelled = normalizeTaskStatus(schedule.status) === 'Cancelled'
+            const startDate = taskScheduledDate(schedule)
+            return (
+              <article className="task-schedule-row" key={schedule.id}>
+                <div className="task-schedule-main">
+                  <b>{schedule.title}</b>
+                  <span>{cadence} · {schedule.priority || 'Medium'} priority · Starts {displayDate(startDate)}</span>
+                  <small>
+                    {generated.length} dated {generated.length === 1 ? 'instance' : 'instances'} generated
+                    {next ? ' · Next: ' + displayDate(taskScheduledDate(next)) : ' · No upcoming unfinished instance'}
+                  </small>
+                  {cancelled && <small className="task-schedule-cancelled">Cancelled schedule · no new instances will be generated</small>}
+                </div>
+                <button className="secondary-btn" type="button" onClick={() => onEdit(schedule)}>Edit schedule</button>
+              </article>
+            )
+          })}
+        </div>
+      ) : (
+        <div className="task-schedule-empty">No recurring schedules yet. Set a repeat frequency when creating a task to add one here.</div>
+      )}
+    </section>
+  )
+}
