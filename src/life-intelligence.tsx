@@ -26,7 +26,7 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   const tasks=records.filter(r=>r.kind==='task')
   const taskStats=summarizeTasks(tasks,day)
   const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===day)
-  const nutrition=meals.reduce((a,r)=>({calories:a.calories+n(r.calories),protein:a.protein+n(r.protein),carbs:a.carbs+n(r.carbs),fat:a.fat+n(r.fat)}),{calories:0,protein:0,carbs:0,fat:0})
+  const nutrition=meals.reduce((a,r)=>({calories:a.calories+n(r.calories),protein:a.protein+n(r.protein),carbs:a.carbs+n(r.carbs),fat:a.fat+n(r.fat),incompleteEntries:a.incompleteEntries+(r.nutritionIncomplete===true||r.calories==null||r.protein==null||r.carbs==null||r.fat==null?1:0)}),{calories:0,protein:0,carbs:0,fat:0,incompleteEntries:0})
   const journal=records.filter(r=>r.kind==='journal'&&r.date===day)
   const measurements=records.filter(r=>r.kind==='setting'&&r.title==='fitness-measurement').sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   const goal=localSetting(records,'fitness-goal')?.value
@@ -41,6 +41,7 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   if(summary.overdue>0)items.push(summary.overdue+' overdue task(s) need triage. Consider choosing one essential task and rescheduling the rest.')
   if(summary.due>0)items.push(summary.due+' task(s) have a deadline today; check capacity before adding more work.')
   if(summary.meals===0)items.push('No meals are logged today. Nutrition insights will be more useful when food entries are recorded.')
+  if(summary.incompleteEntries>0)items.push(summary.incompleteEntries+' nutrition entry(ies) have partial data. Use label details or macro values before relying on the daily totals.')
   if(summary.meals>0&&summary.proteinTarget&&summary.protein<summary.proteinTarget)items.push('Recorded protein is '+Math.round(summary.protein)+' g against your configured '+summary.proteinTarget+' g target so far. The day may be incomplete; treat this as a progress check, not a diagnosis.')
   if(summary.income>0&&summary.expense>summary.income)items.push('Current-month recorded expenses exceed recorded income. Review categories and confirm that all income entries are present.')
   if(summary.openTasks>0)items.push(summary.openTasks+' task obligation(s) remain open. Consider closing, deferring or breaking down work before adding more.')
