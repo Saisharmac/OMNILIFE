@@ -1052,3 +1052,10 @@ button{touch-action:manipulation}
 .omni-shortcut-pill{font-size:10px;color:#c7d7e8;border:1px solid #486078;border-radius:8px;padding:7px 9px;white-space:nowrap}
 @media(max-width:650px){.omni-shortcut-pill{display:none}.omni-assistant .panel-title h3{line-height:1.4}}
 @media(prefers-reduced-motion:reduce){.omni-assistant *{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* V46: dedicated Notes and date/time display */
+.note-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;max-width:100%;font-size:12px!important;color:#c7d6e8!important}
+.record-card:has(.note-content){align-items:flex-start}
+.welcome-date .live-clock{max-width:none!important;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:11px}
+@media(max-width:650px){.sidebar>.nav-item:nth-of-type(n+8){display:none}.welcome-date .live-clock{font-size:10px;padding:5px 8px}}
