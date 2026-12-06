@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useState,type CSSProperties} from 'react'
+import {useEffect,useMemo,useRef,useState,type CSSProperties} from 'react'
 import {Camera,Plus,Save,CheckCircle2,Scale,Target,Coffee,FlaskConical,Utensils,Activity,RefreshCw} from 'lucide-react'
 import type {RecordBase} from './db'
 import {addRecord,updateRecord} from './db'
@@ -82,6 +82,7 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
  const [hydrationTarget,setHydrationTarget]=useState('2000')
  const [hydrationReminderEnabled,setHydrationReminderEnabled]=useState(false)
  const [hydrationReminderTimes,setHydrationReminderTimes]=useState(['10:00','14:00','18:00'])
+ const hydrationReminderFired=useRef(new Set<string>())
 
  const [profile,setProfile]=useState<any>(()=>setting(records,'fitness-profile')?.value||{height:'',age:'',sex:'',weight:'',waist:'',neck:'',hip:''})
  const [weight,setWeight]=useState('')
@@ -101,8 +102,9 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
    const now=new Date(),time=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
    if(!hydrationReminderTimes.includes(time))return
    const reminderTitle=`nutrition-hydration-reminder-${today()}-${time}`
-   if(records.some(r=>r.kind==='setting'&&r.title===reminderTitle))return
-   await addRecord({kind:'setting',title:reminderTitle,date:today(),value:{time,shownAt:now.toISOString()}})
+   if(hydrationReminderFired.current.has(reminderTitle)||records.some(r=>r.kind==='setting'&&r.title===reminderTitle))return
+   hydrationReminderFired.current.add(reminderTitle)
+   try{await addRecord({kind:'setting',title:reminderTitle,date:today(),value:{time,shownAt:now.toISOString()}})}catch{hydrationReminderFired.current.delete(reminderTitle);return}
    onNotice('Hydration check-in: review your water log and drink according to thirst, activity and conditions.')
    const prefs=setting(records,'jarvis-preferences')?.value||{}
    if(document.visibilityState==='hidden'&&prefs.notificationsEnabled&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
