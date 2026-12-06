@@ -13,7 +13,6 @@ const history = [
   row('d6', habitLogTitle('h1', '2026-12-06'), { habitId: 'h1', completed: true }),
   row('d5', habitLogTitle('h1', '2026-12-05'), { habitId: 'h1', completed: true }),
   row('d4', habitLogTitle('h1', '2026-12-04'), { habitId: 'h1', completed: true }),
-  row('d2', habitLogTitle('h1', '2026-12-02'), { habitId: 'h1', completed: true }),
 ]
 
 describe('local habit tracking', () => {
