@@ -1,5 +1,5 @@
 import type { RecordBase } from './db'
-export type FoodCapture = { status:'ready'; food:RecordBase; quantity:number; macros:Record<string,number>; sourceText:string } | { status:'not-found' } | { status:'ambiguous'; matches:string[] } | { status:'serving-ambiguous'; foodName:string; serving:string }
+export type FoodCapture = { status:'ready'; food:RecordBase; quantity:number; unit:'pieces'; macros:Record<string,number>; sourceText:string } | { status:'not-found' } | { status:'ambiguous'; matches:string[] } | { status:'serving-ambiguous'; foodName:string; serving:string }
 const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/s$/,'')
 export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture{
  const m=text.trim().match(/^(?:i\s+(?:ate|had|consumed)|ate|had|log|record|add)\s+(\d+(?:\.\d+)?)\s+(?:of\s+)?(.+?)[.!?]*$/i)
@@ -12,5 +12,5 @@ export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture
  const food=found[0],serving=String(food.serving||'').trim()
  if(!serving||!/piece|pieces|whole|banana|apple|orange|egg|fruit/i.test(serving))return {status:'serving-ambiguous',foodName:food.title,serving:serving||'not specified'}
  const macros=Object.fromEntries(['calories','protein','carbs','fat','fiber','sugar'].map(k=>[k,Math.round((Number(food[k])||0)*quantity*100)/100]))
- return {status:'ready',food,quantity,macros,sourceText:text}
+ return {status:'ready',food,quantity,unit:'pieces',macros,sourceText:text}
 }
