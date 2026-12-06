@@ -1,3 +1,12 @@
+## 46.1.0 — Task board date scopes and due-date ordering
+- Changed Task Board's default date scope to Today so future recurring instances do not crowd today's workflow lanes.
+- Today shows tasks whose scheduled start date is today; future-start tasks remain hidden until their scheduled day.
+- Added Overdue, Upcoming and All dates scopes so future and past tasks remain accessible.
+- Sorted task lists and every board status lane by due date, then scheduled start time, priority and title; undated tasks appear last.
+- Kept task records and recurrence generation unchanged; this is a view/filter improvement only.
+- Added tests for date scoping, future recurring tasks, start-date handling, overdue visibility and due-date sorting.
+- Updated app version to 46.1.0 and service-worker cache to v62.
+
 ## 46.0.0 — Notes, reliable recurring schedules and live home time
 - Added a dedicated Notes workspace with searchable standalone notes, a title, long-form content and tags; notes are available from the main navigation, More and Quick Capture.
 - Added a proper note record kind to local IndexedDB validation and version-4 JSON backups. Existing IndexedDB stores are unchanged; no destructive database migration is required.

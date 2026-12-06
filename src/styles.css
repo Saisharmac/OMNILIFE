@@ -1059,3 +1059,12 @@ button{touch-action:manipulation}
 .record-card:has(.note-content){align-items:flex-start}
 .welcome-date .live-clock{max-width:none!important;white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:.04em;font-size:11px}
 @media(max-width:650px){.sidebar>.nav-item:nth-of-type(n+8){display:none}.welcome-date .live-clock{font-size:10px;padding:5px 8px}}
+
+
+/* Task board date scoping and due-date controls */
+.task-board-workspace{display:flex;flex-direction:column;gap:9px;min-width:0}
+.task-board-date-toolbar{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:11px 13px;border:1px solid rgba(147,178,215,.13);border-radius:12px;background:rgba(17,29,46,.72)}
+.task-board-date-filters{display:flex;flex-wrap:wrap;gap:7px}
+.task-board-date-hint{display:block;color:#8296af;font-size:10px;line-height:1.5}
+.task-board .task-board-meta{font-variant-numeric:tabular-nums}
+@media(max-width:650px){.task-board-date-toolbar{padding:10px}.task-board-date-filters{gap:5px}.task-board-date-filters .filter{padding:7px 10px;font-size:9px}}

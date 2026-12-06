@@ -1,10 +1,45 @@
+import { useState } from 'react'
 import type { RecordBase } from './db'
 
 export const TASK_STATUSES = ['Inbox', 'Not started', 'In progress', 'Completed', 'Deferred', 'Cancelled'] as const
 export type TaskStatus = typeof TASK_STATUSES[number]
+export type TaskDateScope = 'Today' | 'Overdue' | 'Upcoming' | 'All dates'
 
 export function localDateKey(date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function taskScheduledDate(task: RecordBase): string {
+  const startDate = String(task.start || '').slice(0, 10)
+  return startDate || String(task.date || task.end || '').slice(0, 10)
+}
+
+export function taskDueDate(task: RecordBase): string {
+  return String(task.date || task.end || task.start || '').slice(0, 10)
+}
+
+export function compareTasksByDueDate(a: RecordBase, b: RecordBase): number {
+  const dueA = taskDueDate(a) || '9999-12-31'
+  const dueB = taskDueDate(b) || '9999-12-31'
+  if (dueA !== dueB) return dueA.localeCompare(dueB)
+  const timeA = String(a.start || '').slice(11, 16) || '99:99'
+  const timeB = String(b.start || '').slice(11, 16) || '99:99'
+  if (timeA !== timeB) return timeA.localeCompare(timeB)
+  const priorityRank: Record<string, number> = { Urgent: 0, High: 1, Medium: 2, Normal: 2, Low: 3 }
+  const rankA = priorityRank[String(a.priority || 'Medium')] ?? 2
+  const rankB = priorityRank[String(b.priority || 'Medium')] ?? 2
+  return rankA - rankB || a.title.localeCompare(b.title)
+}
+
+export function filterTasksByDateScope(tasks: RecordBase[], scope: TaskDateScope, today = localDateKey()): RecordBase[] {
+  return tasks.filter(task => {
+    const scheduledDate = taskScheduledDate(task)
+    const dueDate = taskDueDate(task)
+    if (scope === 'Today') return scheduledDate === today
+    if (scope === 'Upcoming') return scheduledDate > today
+    if (scope === 'Overdue') return Boolean(dueDate && dueDate < today) && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(task.status))
+    return true
+  }).sort(compareTasksByDueDate)
 }
 
 export function normalizeTaskStatus(status: unknown): TaskStatus {
@@ -15,21 +50,39 @@ export function groupTasksByStatus(tasks: RecordBase[]): Record<TaskStatus, Reco
   const groups = {} as Record<TaskStatus, RecordBase[]>
   for (const status of TASK_STATUSES) groups[status] = []
   for (const task of tasks) groups[normalizeTaskStatus(task.status)].push(task)
+  for (const status of TASK_STATUSES) groups[status].sort(compareTasksByDueDate)
   return groups
 }
 
 interface Props {
   tasks: RecordBase[]
+  today?: string
   onEdit: (task: RecordBase) => void
   onStatusChange: (task: RecordBase, status: TaskStatus) => void
 }
 
-export default function TaskBoard({ tasks, onEdit, onStatusChange }: Props) {
-  const grouped = groupTasksByStatus(tasks)
-  const overdue = (task: RecordBase) => !!task.date && task.date < localDateKey() && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(task.status))
+const DATE_SCOPES: TaskDateScope[] = ['Today', 'Overdue', 'Upcoming', 'All dates']
+
+export default function TaskBoard({ tasks, today = localDateKey(), onEdit, onStatusChange }: Props) {
+  const [dateScope, setDateScope] = useState<TaskDateScope>('Today')
+  const scopedTasks = filterTasksByDateScope(tasks, dateScope, today)
+  const grouped = groupTasksByStatus(scopedTasks)
+  const overdue = (task: RecordBase) => !!taskDueDate(task) && taskDueDate(task) < today && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(task.status))
   const priorityClass = (priority: unknown) => String(priority || 'Medium').toLowerCase().replace(/[^a-z]/g, '')
   return (
-    <section className="task-board" aria-label="Task board by status">
+    <div className="task-board-workspace">
+      <div className="task-board-date-toolbar">
+        <div className="task-board-date-filters" role="group" aria-label="Filter task board by date">
+          {DATE_SCOPES.map(scope => (
+            <button type="button" className={`filter ${dateScope === scope ? 'selected' : ''}`} aria-pressed={dateScope === scope} key={scope} onClick={() => setDateScope(scope)}>{scope}</button>
+          ))}
+        </div>
+        <small className="task-board-date-hint">
+          {dateScope === 'Today' ? `Only tasks scheduled to start on ${today} are shown` : dateScope === 'Upcoming' ? 'Future scheduled tasks only' : dateScope === 'Overdue' ? 'Past-due tasks that are still active' : 'All tasks, sorted by due date'}
+          {' · '}{scopedTasks.length} {scopedTasks.length === 1 ? 'task' : 'tasks'}
+        </small>
+      </div>
+      <section className="task-board" aria-label="Task board by status">
       {TASK_STATUSES.map(status => (
         <div className={'task-lane task-lane-' + status.toLowerCase().replace(' ', '-')} key={status}>
           <header className="task-lane-head">
@@ -48,6 +101,9 @@ export default function TaskBoard({ tasks, onEdit, onStatusChange }: Props) {
                     {task.description && <small>{task.description}</small>}
                     <span className="task-board-meta">
                       {task.date && <span className={overdue(task) ? 'is-overdue' : ''}>{overdue(task) ? 'Overdue · ' : 'Due · '}{task.date}</span>}
+                      {task.start && <span>{task.start.slice(11, 16)}{task.end ? '–' + task.end.slice(11, 16) : ''}</span>}
+                      {task.recurrenceSource && <span>Recurring occurrence</span>}
+                      {task.recurrence && task.recurrence !== 'None' && <span>Repeats {task.recurrence}{task.recurrence === 'Weekly' && task.recurrenceDay ? ' · ' + task.recurrenceDay : ''}</span>}
                       {Number(task.estimate) > 0 && <span>{task.estimate} min</span>}
                       {checklist.length > 0 && <span>{completedChecks}/{checklist.length} checks</span>}
                     </span>
@@ -64,6 +120,7 @@ export default function TaskBoard({ tasks, onEdit, onStatusChange }: Props) {
           </div>
         </div>
       ))}
-    </section>
+      </section>
+    </div>
   )
 }
