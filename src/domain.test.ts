@@ -161,6 +161,17 @@ describe('nutrition, recurrence and backup', () => {
     expect(totals.calories).toBe(190)
   })
 
+  it('marks blank, negative and non-finite macro fields incomplete and excludes them from totals', () => {
+    const totals = nutritionTotals([
+      { meal: 'Snack', calories: '', protein: 10, carbs: 5, fat: 2 },
+      { meal: 'Lunch', calories: 500, protein: -4, carbs: Number.NaN, fat: 10 },
+    ])
+    expect(totals.incompleteEntries).toBe(2)
+    expect(totals.calories).toBe(500)
+    expect(totals.protein).toBe(0)
+    expect(totals.carbs).toBe(0)
+  })
+
   it('scales a saved food nutrition profile by servings', () => {
     expect(scaleFoodMacros({ calories: 240, protein: 20, carbs: 30, fat: 8, fiber: 3, sugar: 4 }, 1.5))
       .toEqual({ calories: 360, protein: 30, carbs: 45, fat: 12, fiber: 4.5, sugar: 6 })
