@@ -1,14 +1,22 @@
 # Changelog
 
+## 24.0.0 — Destruction vs. Construction recovery model
+- Added a transparent, deterministic training-load model using logged duration, RPE, sets/reps/load, exercise type and muscle groups.
+- Added estimated acute training stress, mechanical-tension proxy, glycogen-demand proxy, CNS-fatigue proxy and per-muscle-group load/recovery indicators.
+- Added recovery/readiness trend estimate and an illustrative post-resistance response window.
+- Cross-links same-day logged protein, carbohydrates, calories, water and completed creatine supplement entries.
+- Added explanatory AMPK/mTOR, creatine kinase, SOD/catalase and endurance-remodelling context.
+- All outputs are explicitly labelled heuristic estimates; no actual micro-trauma, MPS rate, enzyme level, hormone, blood marker or clinical readiness is measured.
+- Added deterministic unit tests for baseline, training stress, cross-links and bounds.
+- No IndexedDB schema migration; app version 24.0.0 and service-worker cache v30.
+
 ## 23.0.0 — Exercise & training log
-- Added structured resistance, cardio, endurance, mobility, sport and recovery session logging inside Nutrition.
-- Captures exercise/activity, muscle groups, sets, reps, weight, RPE, duration, optional average heart rate, intensity and notes.
-- Added today's workout list and recent training history.
-- Stores sessions as additive local setting records; no IndexedDB schema migration.
-- Updated app version to 23.0.0 and service-worker cache to v29.
+- Added structured resistance, cardio, endurance, mobility, sport and recovery session logging.
+- Captures muscle groups, sets, reps, load, RPE, duration, optional heart rate, intensity and notes.
+- No schema migration; updated service-worker cache to v29.
 
 ## 22.0.0 — Zero-calorie supplement & micronutrient engine
-- Added zero-calorie-safe supplement logging, presets, reusable stacks, daily compliance streaks and educational utilization insights.
+- Added zero-calorie-safe supplement logging, presets, reusable stacks, compliance streaks and educational utilization insights.
 - Supplement records stay out of food calorie/macro totals.
 - No schema migration; updated service-worker cache to v28.
 
