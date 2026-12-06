@@ -24,7 +24,7 @@ describe('OMNI finance action registry integration',()=>{
     const transactions=await allRecords('transaction')
     const audits=(await allRecords('setting')).filter(record=>record.title==='jarvis-action-audit')
     expect(transactions).toHaveLength(1)
-    expect(transactions[0]).toMatchObject({transactionType:'Expense',amountMinor:25000,accountId:'account-hdfc',category:'Food'})
+    expect(transactions[0]).toMatchObject({transactionType:'Expense',title:'Groceries',amountMinor:25000,accountId:'account-hdfc',category:'Food'})
     expect(audits).toHaveLength(1)
     expect(audits[0].value).toMatchObject({operation:'finance_transaction_create',recordId:transactions[0].id,confirmed:true})
   })
@@ -47,7 +47,7 @@ describe('OMNI finance action registry integration',()=>{
     const result=await executeFinanceAction(transfer,true)
     expect(result.ok).toBe(true)
     expect(await allRecords('transaction')).toHaveLength(1)
-    expect((await allRecords('transaction'))[0]).toMatchObject({transactionType:'Transfer',accountId:'account-hdfc',toAccountId:'account-sbi'})
+    expect((await allRecords('transaction'))[0]).toMatchObject({transactionType:'Transfer',title:'Account transfer',accountId:'account-hdfc',toAccountId:'account-sbi'})
   })
   it('refuses a stale or renamed source account',async()=>{
     await db.records.update('account-hdfc',{title:'Renamed account'})
