@@ -28,6 +28,18 @@ describe('OMNI finance intent',()=>{
     const records=[...base,account('a3','HDFC Current')]
     expect(parseFinanceIntent(records,'I paid 250 from HDFC','2026-12-06')).toMatchObject({status:'missing',missing:['account (ambiguous)']})
   })
+  it('resolves a user-approved account alias when no exact account title is present',()=>{
+    const alias:RecordBase={id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'main account',domain:'finance-account',targetId:'a1',targetName:'HDFC Savings',active:true},createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z'}
+    const r=parseFinanceIntent([...base,alias],'I spent ₹250 from main account on groceries','2026-12-06')
+    expect(r.status).toBe('ready')
+    if(r.status==='ready')expect(r.draft).toMatchObject({accountId:'a1',accountName:'HDFC Savings'})
+  })
+  it('uses exact saved account names before aliases',()=>{
+    const alias:RecordBase={id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'HDFC Savings',domain:'finance-account',targetId:'a2',targetName:'SBI Salary',active:true},createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z'}
+    const r=parseFinanceIntent([...base,alias],'I spent ₹250 from HDFC Savings','2026-12-06')
+    expect(r.status).toBe('ready')
+    if(r.status==='ready')expect(r.draft.accountId).toBe('a1')
+  })
   it('rejects transfers between the same account',()=>{
     expect(parseFinanceIntent(base,'Transfer 1000 from HDFC Savings to HDFC Savings','2026-12-06')).toMatchObject({status:'missing',missing:['two different accounts']})
   })
