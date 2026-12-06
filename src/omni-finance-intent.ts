@@ -25,9 +25,13 @@ const moneyMinor=(value:string)=>Math.round(Number(value.replace(/,/g,''))*100)
 function localDate(date=new Date()):string {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`
 }
+function isValidLocalDate(value:string):boolean {
+  const parsed=new Date(value+'T12:00:00')
+  return !Number.isNaN(parsed.getTime())&&localDate(parsed)===value
+}
 
 function parseDate(text:string,today:string):string {
-  const iso=text.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/)
+  const iso=text.match(/\b(\d{4})-(\d{2})-(\d{2})\b/)
   if(iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
   if(/\byesterday\b/i.test(text)){const d=new Date(`${today}T12:00:00`);d.setDate(d.getDate()-1);return localDate(d)}
   return today
@@ -101,6 +105,8 @@ export function parseFinanceIntent(records:RecordBase[],text:string,today=localD
   const missing:string[]=[]
   const amount=extractAmount(text)
   if(amount===null) missing.push('amount')
+  const transactionDate=parseDate(text,today)
+  if(!isValidLocalDate(transactionDate))missing.push('valid date')
   const accounts=records.filter(record=>record.kind==='account')
   const matches=accountMatches(text,accounts)
   let source:RecordBase|undefined
@@ -129,6 +135,6 @@ export function parseFinanceIntent(records:RecordBase[],text:string,today=localD
     transactionType,title:resolveTitle(text,transactionType,resolveCategory(text)),amount:amount!,amountMinor,
     accountId:source!.id,accountName:source!.title,
     ...(transfer?{toAccountId:destination!.id,toAccountName:destination!.title}:{}),
-    category:resolveCategory(text),date:parseDate(text,today),sourceText:text
+    category:resolveCategory(text),date:transactionDate,sourceText:text
   }}
 }
