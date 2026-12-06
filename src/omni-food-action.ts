@@ -30,7 +30,7 @@ function registerFoodActions():void {
         const foodId=String(input.foodId),foodName=String(input.foodName),quantity=Number(input.quantity)
         const sourceText=String(input.sourceText),date=String(input.date)
         const macros={calories:Number(input.calories),protein:Number(input.protein),carbs:Number(input.carbs),fat:Number(input.fat),fiber:Number(input.fiber),sugar:Number(input.sugar)}
-        let recordId='',auditId='',duplicateId='',validationError=''
+        let recordId='',auditId='',duplicateId='',validationError='',savedFoodId=foodId,referenceFood=false
         try{
           await db.transaction('rw',db.records,async()=>{
             const localRecords=await db.records.toArray()
@@ -41,8 +41,9 @@ function registerFoodActions():void {
               validationError='The saved food catalogue changed or this serving can no longer be verified. Nothing was logged; repeat the command after reviewing Nutrition.'
               return
             }
-            let savedFoodId=foodId
+            savedFoodId=foodId
             if(rechecked.food.source==='usda-reference'){
+              referenceFood=true
               const existingReference=await db.records.where('kind').equals('food').filter(record=>
                 record.source==='usda-reference'&&record.referenceId===rechecked.food.referenceId&&record.serving===rechecked.food.serving
               ).first()
@@ -88,7 +89,7 @@ function registerFoodActions():void {
             audit.value?.operation!=='nutrition_food_log_create'){
             throw new Error('The food entry and action receipt could not both be verified after saving.')
           }
-          if(rechecked.food.source==='usda-reference'){
+          if(referenceFood){
             const savedReference=await db.records.get(savedFoodId)
             if(!savedReference||savedReference.kind!=='food'||savedReference.source!=='usda-reference'){
               throw new Error('The reference food was not saved in the local catalogue.')
