@@ -48,6 +48,9 @@ export default function TaskBoard({ tasks, onEdit, onStatusChange }: Props) {
                     {task.description && <small>{task.description}</small>}
                     <span className="task-board-meta">
                       {task.date && <span className={overdue(task) ? 'is-overdue' : ''}>{overdue(task) ? 'Overdue · ' : 'Due · '}{task.date}</span>}
+                      {(task.start||task.end)&&<span>{task.start?.slice(11,16)||'—'}{task.end?'–'+task.end.slice(11,16):''}</span>}
+                      {task.recurrenceSource&&<span>Recurring occurrence</span>}
+                      {task.recurrence&&task.recurrence!=='None'&&<span>Repeats {task.recurrence}{task.recurrence==='Weekly'&&task.recurrenceDay?' · '+task.recurrenceDay:''}</span>}
                       {Number(task.estimate) > 0 && <span>{task.estimate} min</span>}
                       {checklist.length > 0 && <span>{completedChecks}/{checklist.length} checks</span>}
                     </span>
