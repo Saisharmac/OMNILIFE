@@ -1,12 +1,18 @@
 # Changelog
 
+## 29.0.0 — Training analytics & progression intelligence
+- Added 28-day training analytics: session count, training days, resistance volume and muscle-group exposure.
+- Added consecutive seven-day resistance-volume comparison and contextual workload trend note.
+- Added exercise-specific best logged load, recent load and session count.
+- Added deterministic unit tests for volume calculations, week comparisons and insufficient-history handling.
+- Analytics are descriptive summaries of logged data, not injury-risk predictions.
+- No IndexedDB schema migration; app version 29.0.0 and service-worker cache v35.
+
 ## 28.0.0 — Workout templates & progression assistant
 - Added built-in Full Body, Upper Body, Lower Body, Zone 2 and Mobility templates.
-- Added local custom templates from the current exercise entry.
-- Added review/edit screen before a template is logged as a multi-exercise workout.
-- Workout entries share a workout ID and receive a local audit record.
-- Added exercise-specific progression context from the most recent logged session; suggestions are advisory and never auto-increase load.
-- No IndexedDB schema migration; app version 28.0.0 and service-worker cache v34.
+- Added custom templates, review/edit before logging, transactional multi-exercise writes and audit.
+- Added advisory progression hints without automatic load changes.
+- No schema migration; updated service-worker cache to v34.
 
 ## 27.0.0 — Hydration & co-factor planner
 - Added local hydration tracker, configurable target, water quick-add and opt-in app-open reminder times.
