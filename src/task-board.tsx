@@ -23,9 +23,12 @@ export function taskSortDate(task: RecordBase): string {
 }
 
 export function compareTasksByDueDate(a: RecordBase, b: RecordBase): number {
-  const dueA = taskSortDate(a) || '9999-12-31'
-  const dueB = taskSortDate(b) || '9999-12-31'
+  const dueA = taskDueDate(a) || '9999-12-31'
+  const dueB = taskDueDate(b) || '9999-12-31'
   if (dueA !== dueB) return dueA.localeCompare(dueB)
+  const scheduledA = taskScheduledDate(a) || '9999-12-31'
+  const scheduledB = taskScheduledDate(b) || '9999-12-31'
+  if (scheduledA !== scheduledB) return scheduledA.localeCompare(scheduledB)
   const timeA = String(a.start || '').slice(11, 16) || '99:99'
   const timeB = String(b.start || '').slice(11, 16) || '99:99'
   if (timeA !== timeB) return timeA.localeCompare(timeB)
