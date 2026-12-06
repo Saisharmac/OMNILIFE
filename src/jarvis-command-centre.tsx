@@ -271,6 +271,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       }
       if(result.status==='ambiguous'){const response='I found multiple matches: '+result.matches.join(', ')+'. Please specify which saved food you mean.';await persistMessage('jarvis',response);say(response);return}
       if(result.status==='quantity-ambiguous'){const response='I found '+result.foodName+' in your saved food catalogue. How many did you eat?';await persistMessage('jarvis',response);say(response);return}
+      if(result.status==='nutrition-incomplete'){const response='Your saved '+result.foodName+' entry is missing reliable nutrition fields: '+result.missing.join(', ')+'. Complete those fields in Nutrition before logging; I will not fill them with guessed values.';await persistMessage('jarvis',response);say(response);return}
       if(result.status==='serving-ambiguous'){const response='The saved serving for '+result.foodName+' is '+result.serving+'. I cannot safely convert that to pieces. Update the serving basis or specify a matching serving.';await persistMessage('jarvis',response);say(response);return}
       const response='I could not find a matching saved food entry. Add or verify it in Nutrition first; I will not invent calories or macros.';await persistMessage('jarvis',response);say(response);return
     }
