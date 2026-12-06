@@ -62,7 +62,7 @@ export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture
   const quantity=quantityToken?(quantityWords[quantityToken]??Number(quantityToken)):1
   if(!Number.isFinite(quantity)||quantity<=0||quantity>100||!query)return {status:'not-found'}
 
-  const foods=records.filter(record=>record.kind==='food'&&record.value?.active!==false)
+  const foods=records.filter(record=>record.kind==='food'&&record.active!==false)
   const direct=foods.filter(record=>{
     const name=norm(record.title)
     return name===query||name.includes(query)||query.includes(name)
