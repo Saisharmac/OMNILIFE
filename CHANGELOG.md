@@ -1,3 +1,11 @@
+## 31.0.0 — Commercial data-safety hardening
+- Excluded credential-bearing settings from manual JSON exports and scheduled local snapshots.
+- Preserved locally configured credentials during explicit backup replacement; imported backup credentials are ignored.
+- Added regression coverage for secret exclusion, local-key preservation and backup restore behaviour.
+- Clarified export scope in Settings and corrected the displayed application version.
+- No IndexedDB schema migration; existing user records and local credentials are preserved.
+- Updated service-worker cache to v37.
+
 # Changelog
 
 ## 30.0.0 — Unified JARVIS Life & Recovery briefing

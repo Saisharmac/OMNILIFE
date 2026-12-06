@@ -43,8 +43,39 @@ export async function removeRecord(id:string){
 export async function allRecords(kind?:Kind){
   return kind?db.records.where('kind').equals(kind).reverse().sortBy('updatedAt'):db.records.orderBy('updatedAt').reverse().toArray()
 }
+const secretFieldNames = new Set(['key','apikey','secret','clientsecret','accesstoken','refreshtoken','password','credential','credentials'])
+function containsSecretField(value:any,depth=0):boolean {
+  if(!value||typeof value!=='object'||depth>6)return false
+  return Object.entries(value).some(([name,child])=>{
+    const normalized=name.replace(/[-_]/g,'').toLowerCase()
+    return secretFieldNames.has(normalized)||containsSecretField(child,depth+1)
+  })
+}
+function isSensitiveSetting(record:RecordBase):boolean {
+  if(record.kind!=='setting')return false
+  const title=String(record.title||'').replace(/[-_]/g,'').toLowerCase()
+  return /(apikey|secret|token|password|credential)/.test(title)||containsSecretField(record.value)
+}
+
 export async function exportAll(){
-  return{app:'OMNILIFE',schemaVersion:3,exportedAt:stamp(),records:await db.records.toArray()}
+  const all=await db.records.toArray()
+  const records=all.filter(record=>!isSensitiveSetting(record))
+  return{app:'OMNILIFE',schemaVersion:3,exportedAt:stamp(),records,excludedSensitiveSettings:all.length-records.length}
+}
+
+export async function sanitizeStoredBackups(){
+  const snapshots=await db.backups.toArray()
+  let updated=0
+  for(const snapshot of snapshots){
+    const payload=snapshot.payload
+    if(!payload||!Array.isArray(payload.records))continue
+    const records=payload.records.filter((record:RecordBase)=>!isSensitiveSetting(record))
+    if(records.length!==payload.records.length){
+      await db.backups.update(snapshot.id,{payload:{...payload,records,excludedSensitiveSettings:(payload.excludedSensitiveSettings||0)+(payload.records.length-records.length)}})
+      updated++
+    }
+  }
+  return updated
 }
 
 export async function importAll(payload:any,mode:'replace'|'merge'){
@@ -56,14 +87,17 @@ export async function importAll(payload:any,mode:'replace'|'merge'){
     if(seen.has(record.id)) throw new Error('Backup contains duplicate record IDs.')
     seen.add(record.id)
   }
+  const importableRecords=(payload.records as RecordBase[]).filter(record=>!isSensitiveSetting(record))
   await db.transaction('rw',db.records,async()=>{
     if(mode==='replace'){
+      const localSecrets=(await db.records.where('kind').equals('setting').toArray()).filter(isSensitiveSetting)
       await db.records.clear()
-      if(payload.records.length) await db.records.bulkAdd(payload.records)
+      const restored=[...importableRecords,...localSecrets]
+      if(restored.length)await db.records.bulkAdd(restored)
     } else {
       const existing=new Set(await db.records.toCollection().primaryKeys() as string[])
-      const additions=payload.records.filter((record:RecordBase)=>!existing.has(record.id))
-      if(additions.length) await db.records.bulkAdd(additions)
+      const additions=importableRecords.filter(record=>!existing.has(record.id))
+      if(additions.length)await db.records.bulkAdd(additions)
     }
   })
 }
