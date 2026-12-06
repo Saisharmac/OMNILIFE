@@ -5,6 +5,8 @@ import type { AppPage } from './app-navigation'
 import { addRecord, updateRecord, removeRecord, db } from './db'
 import { calculateRecoverySnapshot } from './domain-physiology'
 import { calculateTrainingAnalytics } from './domain-training'
+import { eventOccursOnDate, taskOccursOnDate } from './domain'
+import { findScheduleConflicts } from './domain-schedule'
 
 type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
@@ -52,7 +54,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const nextCheckAt=useRef(0)
   const active=useRef(true)
   const today=iso(new Date())
-  const tomorrowTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&r.date===tomorrow()&&!['Completed','Cancelled'].includes(r.status||'')),[records])
+  const tomorrowTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&taskOccursOnDate(r,tomorrow())&&!['Completed','Cancelled','Deferred'].includes(r.status||'')),[records])
+  const tomorrowEvents=useMemo(()=>records.filter(r=>r.kind==='event'&&eventOccursOnDate(r,tomorrow())),[records])
   const openTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&!['Completed','Cancelled','Deferred'].includes(r.status||'Not started')),[records])
   const habits=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),[records])
   const memoryItems=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='jarvis-memory-item').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt))),[records])
@@ -60,22 +63,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const dueTodayCount=openTasks.filter(t=>t.date===today).length
   const eventTodayCount=records.filter(r=>r.kind==='event'&&r.date===today).length
   const pendingHabitCount=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed)).length
-  const scheduleConflicts=useMemo(()=>{
-    const draftBlocks=draft.filter(item=>item.time).map((item,index)=>({id:'draft-'+index,title:item.title,date:item.date,time:String(item.time),duration:Number(item.durationMinutes)||60,isDraft:true}))
-    const savedBlocks=records.filter(r=>r.kind==='task'&&r.time&&r.date&&!['Completed','Cancelled'].includes(r.status||'')).map(r=>({id:r.id,title:r.title,date:r.date,time:String(r.time),duration:Number(r.durationMinutes)||60,isDraft:false}))
-    const blocks=[...draftBlocks,...savedBlocks]
-    const mins=(value:string)=>{const [h,m]=value.split(':').map(Number);return h*60+m}
-    const conflicts:string[]=[]
-    for(let a=0;a<blocks.length;a++)for(let b=a+1;b<blocks.length;b++){
-      const left=blocks[a],right=blocks[b]
-      if(!left.isDraft&&!right.isDraft)continue
-      if(left.date!==right.date)continue
-      const startA=mins(left.time),endA=startA+left.duration
-      const startB=mins(right.time),endB=startB+right.duration
-      if(startA<endB&&startB<endA)conflicts.push(left.title+' overlaps '+right.title+' on '+left.date)
-    }
-    return [...new Set(conflicts)]
-  },[draft,records])
+  const scheduleConflicts=useMemo(()=>findScheduleConflicts(draft,records),[draft,records])
   const todayMeals=records.filter(r=>r.kind==='foodEntry'&&r.date===today)
   const todayCalories=todayMeals.reduce((s,r)=>s+Number(r.calories||0),0)
   const todayProtein=todayMeals.reduce((s,r)=>s+Number(r.protein||0),0)
@@ -110,7 +98,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       if(pref.paused||pref.proactiveEnabled===false||(pref.pausedUntil&&Date.now()<new Date(pref.pausedUntil).getTime()))return
       const hour=new Date().getHours()
       const start=Number(pref.windowStart??9),end=Number(pref.windowEnd??21)
-      if(hour<start||hour>=end)return
+      const insideWindow=start===end?false:start<end?hour>=start&&hour<end:hour>=start||hour<end
+      if(!insideWindow)return
       const snooze=records.find(r=>r.kind==='setting'&&r.title==='jarvis-checkin-snooze')?.value?.until
       if(snooze&&Date.now()<new Date(snooze).getTime())return
       const planPromptKey=`jarvis-plan-prompt-${tomorrow()}`
@@ -294,7 +283,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const list=parseTasks(text.replace(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan/ig,''))
       setDraft(list);setDraftSource('local planning');awaitingPlanDetails.current=list.length===0
       const habitNames=habits.map(h=>String(h.value?.name||'')).filter(Boolean)
-      const response=list.length?`I drafted ${list.length} item(s) for tomorrow. Review them below; nothing is saved until you approve. Your tracked habits include ${habitNames.length?habitNames.join(', '):'none yet'}; mention any habits or activities you want to include.`:`Let's build tomorrow's plan. Tell me your work tasks, appointments, activities, workouts and habits, separated by commas. I will prepare a draft for your approval. Your current tracked habits: ${habitNames.length?habitNames.join(', '):'none yet'}.`
+      const commitmentSummary=[tomorrowTasks.length?`${tomorrowTasks.length} existing task(s): ${tomorrowTasks.slice(0,5).map(t=>t.title).join(', ')}`:'no existing tasks',tomorrowEvents.length?`${tomorrowEvents.length} calendar event(s): ${tomorrowEvents.slice(0,5).map(e=>e.title+(e.start?' at '+e.start:'')).join(', ')}`:'no calendar events',overdueCount?`${overdueCount} overdue task(s) need review`: 'no overdue tasks'].join('; ')
+      const response=list.length?`I drafted ${list.length} item(s) for tomorrow. Review them below; nothing is saved until you approve. Existing commitments: ${commitmentSummary}. Your tracked habits: ${habitNames.length?habitNames.join(', '):'none yet'}.`:`Let's build tomorrow's plan. Existing commitments: ${commitmentSummary}. Tell me the work tasks, appointments, activities, workouts and habits to add. I will check timed overlaps and prepare a draft for your approval. Tracked habits: ${habitNames.length?habitNames.join(', '):'none yet'}.`
       await persistMessage('jarvis',response);say(response);return
     }
     if(/^(add|create) task\b/i.test(lower)){
@@ -318,7 +308,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       await persistMessage('jarvis',response);say(response);return
     }
     if(/what.*tomorrow|tomorrow.*(tasks|schedule)/i.test(lower)){
-      const response=tomorrowTasks.length?`Tomorrow has ${tomorrowTasks.length} open task(s): ${tomorrowTasks.slice(0,6).map(t=>t.title).join('; ')}.`:'Tomorrow is currently clear. Say “plan tomorrow” to create a draft.'
+      const response=`Tomorrow: ${tomorrowTasks.length} open task(s) and ${tomorrowEvents.length} calendar event(s). ${tomorrowTasks.length? 'Tasks: '+tomorrowTasks.slice(0,6).map(t=>t.title).join('; ')+'. ':''}${tomorrowEvents.length?'Events: '+tomorrowEvents.slice(0,6).map(e=>e.title+(e.start?' at '+e.start:'')).join('; ')+'. ':''}${overdueCount?`You also have ${overdueCount} overdue task(s) to review. `:''}Say “plan tomorrow” to prepare a draft.`
       await persistMessage('jarvis',response);say(response);return
     }
     if(/help|what can you do/i.test(lower)){
@@ -334,7 +324,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     if(!aiConsent){setVoiceError('Approve the one-message Gemini disclosure before sending.');return}
     const config=records.find(r=>r.kind==='setting'&&r.title==='nutrition-ai-key')?.value||{}
     const key=String(config.key||'').trim()
-    if(!key){setVoiceError('No local Gemini key found. Add it in Nutrition → Food Intelligence Studio.');setAiConsent(false);return}
+    if(!key){setVoiceError('No local Gemini key found. Add it in Settings → AI provider and integrations.');setAiConsent(false);return}
     const model=String(config.model||'gemini-2.5-flash')
     setInput('');setAiBusy(true);setVoiceError('')
     await persistMessage('you',text)
