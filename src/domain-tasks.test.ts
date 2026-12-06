@@ -70,6 +70,16 @@ describe('task summary accounting', () => {
     })
   })
 
+  it('includes an already-due task even when its scheduled work block is later', () => {
+    const result = summarizeTasks([
+      task('late deadline / future appointment', { status: 'In progress', date: '2026-12-05', start: '2026-12-10T11:00' }),
+      task('future due and future schedule', { status: 'Not started', date: '2026-12-19', start: '2026-12-19T11:00' }),
+    ], '2026-12-06')
+    expect(result.progressDenominator).toBe(1)
+    expect(result.overdue).toBe(1)
+    expect(result.upcoming).toBe(1)
+  })
+
   it('excludes cancelled work from the completion denominator but counts deferred as unfinished', () => {
     expect(summarizeTasks([
       task('done', { status: 'Completed' }),
