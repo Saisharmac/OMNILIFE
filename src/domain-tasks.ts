@@ -102,7 +102,11 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   })
   const progressCompleted = dueToDate.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
   const progressDenominator = dueToDate.length
-  const upcoming = activeTasks.filter(task => taskScheduledDate(task) > today).length
+  const upcoming = activeTasks.filter(task => {
+    const scheduled = taskScheduledDate(task)
+    const due = taskDueDate(task)
+    return Boolean(scheduled && scheduled > today) && !(due && due < today)
+  }).length
   return {
     completed,
     open: active + deferred,
