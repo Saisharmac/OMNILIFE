@@ -34,6 +34,7 @@ describe('OMNI finance intent',()=>{
   it('does not classify unrelated language as finance',()=>{
     expect(parseFinanceIntent(base,'I had a meeting yesterday','2026-12-06')).toEqual({status:'not-finance'})
   })
+  it('rejects impossible ISO dates instead of saving them',()=>{expect(parseFinanceIntent(base,'I spent 250 from HDFC Savings on 2026-02-30','2026-12-06')).toMatchObject({status:'missing',missing:['valid date']})})
   it('uses the user-stated yesterday date',()=>{
     const r=parseFinanceIntent(base,'I spent 250 from HDFC Savings yesterday','2026-12-06')
     expect(r.status).toBe('ready')
