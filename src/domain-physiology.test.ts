@@ -10,7 +10,7 @@ describe('training recovery estimate',()=>{
   expect(result.sessionCount).toBe(0)
  })
  it('models training load and groups without claiming biomarker measurements',()=>{
-  const sessions=[{createdAt:'2026-12-06T08:00:00.000Z',value:{trainingType:'Resistance',exercise:'Squat',muscleGroups:['Quads','Glutes'],sets:4,reps:8,weightKg:80,rpe:9,durationMinutes:55}}]
+  const sessions=[{createdAt:'2026-12-06T11:00:00.000Z',value:{trainingType:'Resistance',exercise:'Squat',muscleGroups:['Quads','Glutes'],sets:4,reps:8,weightKg:80,rpe:9,durationMinutes:55}}]
   const result=calculateRecoverySnapshot(sessions,[],[],70,now)
   expect(result.acuteStress).toBeGreaterThan(0)
   expect(result.muscleGroups.map(x=>x.name)).toContain('Quads')
