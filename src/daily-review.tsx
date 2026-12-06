@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { CalendarDays, Check, Clock3, Moon, Save, Sun, Target } from 'lucide-react'
 import type { RecordBase } from './db'
+import { taskOccursOnDate } from './domain-calendar'
 
 export const REVIEW_FIELDS = [
   { key: 'topOne', label: 'Most important outcome', section: 'morning', hint: 'What would make today feel meaningful?' },
@@ -70,7 +71,14 @@ export default function DailyReviewPanel({ date, onDateChange, tasks, events, va
     setError('')
   }, [date])
 
-  const dayTasks = tasks.filter(task => task.date === date)
+  const allocationRows = tasks.filter(task => task.planAllocation === true || task.allocationType === 'daily')
+  const allocatedMasterIds = new Set(allocationRows.map(task => String(task.planGroupId || task.masterTaskId || '')).filter(Boolean))
+  const dayTasks = tasks.filter(task => {
+    if (task.archived === true) return false
+    if (task.planAllocation === true || task.allocationType === 'daily') return String(task.allocationDate || task.start || task.date || '').slice(0, 10) === date
+    if (allocatedMasterIds.has(task.id)) return false
+    return taskOccursOnDate(task, date)
+  })
   const completedTasks = dayTasks.filter(task => task.status === 'Completed').length
   const dayEvents = events.filter(event => event.date === date)
   const progress = dailyReviewProgress(draft)
