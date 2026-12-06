@@ -109,7 +109,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{}
     if(!pref.notificationsEnabled||document.visibilityState==='visible'||typeof Notification==='undefined'||Notification.permission!=='granted')return
     try{
-      if('serviceWorker'in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification('OMNILIFE · JARVIS',{body,tag:'omnilife-jarvis-checkin',renotify:false,data:{type:'OPEN_JARVIS',title}})}
+      if('serviceWorker'in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification('OMNILIFE · JARVIS',{body,tag:'omnilife-jarvis-checkin',data:{type:'OPEN_JARVIS',title}})}
       else new Notification(title,{body,tag:'omnilife-jarvis-checkin'})
     }catch{onNotice('JARVIS check-in is ready in the app. Notification delivery was unavailable.')}
   }
