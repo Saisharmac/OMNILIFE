@@ -161,7 +161,7 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
  const currentGoal=goal||null
  const dailySupplementDone=(id:string)=>logs.some(r=>r.value?.supplementId===id&&r.value?.completed)
  const supplementDoseLogs=(id:string)=>logs.filter(r=>r.value?.supplementId===id&&r.value?.completed).sort((a,b)=>String(b.value?.loggedAt||b.createdAt).localeCompare(String(a.value?.loggedAt||a.createdAt)))
- const saveDrink=async()=>{const amount=n(qty);if(!amount||amount<=0){onNotice('Enter a valid quantity.');return}if(n(sugar)<0){onNotice('Sugar teaspoons cannot be negative.');return}await addRecord({kind:'foodEntry',title:variant,meal:drink==='Water'?'Water':'Other',quantity:amount,unit,date:today(),calories:n(sugar)*16,energySource:'sugar-only-estimate',protein:0,carbs:n(sugar)*4,fat:0,fiber:0,sugar:n(sugar)*4,foodType:'drink',drinkType:drink,variant,sugarTeaspoons:n(sugar),nutritionIncomplete:drink!=='Water'||!['Plain water','Warm water'].includes(variant),notes:`Quick log · ${variant}`});await onRefresh();onNotice(`${variant} logged.`)}
+ const saveDrink=async()=>{const amount=n(qty);if(!amount||amount<=0){onNotice('Enter a valid quantity.');return}if(n(sugar)<0){onNotice('Sugar teaspoons cannot be negative.');return}await addRecord({kind:'foodEntry',title:variant,meal:drink==='Water'?'Water':'Other',quantity:amount,unit,date:today(),calories:n(sugar)*16,energySource:'sugar-only-estimate',protein:0,carbs:n(sugar)*4,fat:0,fiber:0,sugar:n(sugar)*4,foodType:'drink',drinkType:drink,variant,sugarTeaspoons:n(sugar),nutritionIncomplete:drink!=='Water'||n(sugar)>0||!['Plain water','Warm water'].includes(variant),notes:`Quick log · ${variant}`});await onRefresh();onNotice(`${variant} logged.`)}
  const upsertFoodLibrary=async(input:any)=>{
   const title=String(input.title||'').trim();if(!title)throw new Error('Food name is required.')
   const brand=String(input.brand||'').trim()
@@ -244,7 +244,7 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
  const saveTraining=async()=>{
   if(!exerciseName.trim()){onNotice('Enter an exercise or activity name.');return}
   const inputs=[sets,reps,trainingWeight,heartRate];if(inputs.some(value=>value!==''&&(!Number.isFinite(Number(value))||Number(value)<0))){onNotice('Sets, reps, load and heart rate must be zero or greater.');return}
-  if(n(sets)>30||n(reps)>200){onNotice('Sets must be 30 or fewer and reps must be 200 or fewer.');return}
+  if(n(sets)>30||n(reps)>200){onNotice('Sets must be 30 or fewer and reps must be 200 or fewer.');return}if((sets!==''&&!Number.isInteger(Number(sets)))||(reps!==''&&!Number.isInteger(Number(reps)))){onNotice('Sets and reps must be whole numbers.');return}
   if(!Number.isFinite(Number(rpe))||Number(rpe)<1||Number(rpe)>10){onNotice('RPE must be between 1 and 10.');return}
   if(!Number.isFinite(Number(duration))||Number(duration)<=0||Number(duration)>1440){onNotice('Training duration must be between 1 and 1,440 minutes.');return}
   const numericSets=Math.floor(n(sets)),numericReps=Math.floor(n(reps))
