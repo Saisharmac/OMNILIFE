@@ -1,5 +1,5 @@
 ## 47.0.0 — Task data clarity and accurate completion accounting
-- Separated recurring schedule definitions from concrete tasks. Reusable rules no longer inflate the completed count, active task count or completion-rate denominator; each generated dated occurrence remains its own work item.
+- Separated reusable recurrence rules from task occurrences. The original dated task is the first occurrence and is counted once; each generated future date is a separate work item. An unanchored rule is not counted as a task.
 - Rebuilt task summary metrics: Completed is an absolute count; Open includes unfinished and deferred instances; Upcoming shows future active instances; Overdue uses only an explicit Due date; and the completion rate excludes future-dated instances so the 90-day recurrence forecast does not dilute today's progress.
 - Added a dedicated recurring schedules panel showing cadence, anchor date, generated instance count and the next unfinished occurrence. Cancelled schedules remain visible for reference but stop generating new occurrences.
 - Clarified task editing and cards: Due date (deadline), Scheduled start/end, Estimated effort, Time spent, Steps, Checklist and Notes are separately labelled and surfaced. Form validation rejects negative effort/time and an end time earlier than the start.
