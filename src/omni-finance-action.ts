@@ -102,7 +102,9 @@ export async function executeFinanceAction(draft:FinanceTransactionDraft,confirm
     amount:draft.amount,
     amountMinor:draft.amountMinor,
     accountId:draft.accountId,
+    accountName:draft.accountName,
     toAccountId:draft.toAccountId,
+    toAccountName:draft.toAccountName,
     category:draft.category,
     date:draft.date,
     sourceText:draft.sourceText
