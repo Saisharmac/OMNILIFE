@@ -49,5 +49,5 @@ describe('OMNI food capture',()=>{
  it('rejects a smoothie serving as one whole banana',()=>expect(resolveFoodCapture([food('Banana','1 banana smoothie')],'I ate banana')).toMatchObject({status:'serving-ambiguous'}))
  it('refuses uncertain gram-based serving conversion',()=>expect(resolveFoodCapture([food('Banana','100 g')],'I ate 2 bananas')).toMatchObject({status:'serving-ambiguous'}))
  it('flags ambiguous catalogue matches',()=>expect(resolveFoodCapture([food('Banana','1 piece'),food('Banana large','1 piece')],'I ate 2 bananas')).toMatchObject({status:'ambiguous'}))
- it('does not fabricate a missing food',()=>expect(resolveFoodCapture([],'I ate 2 bananas')).toEqual({status:'not-found'}))
+ it('does not fabricate nutrition for an unsupported food',()=>expect(resolveFoodCapture([],'I ate 2 dragonfruits')).toEqual({status:'not-found'}))
 })
