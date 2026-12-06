@@ -11,6 +11,7 @@ export interface NutritionTotals {
   fiber: number
   sugar: number
   waterGlasses: number
+  incompleteEntries: number
 }
 
 export function scaleFoodMacros(perServing: PlainRecord, servings: unknown): Record<string, number | null> {
@@ -33,6 +34,7 @@ export function nutritionTotals(entries: PlainRecord[]): NutritionTotals {
         : ['l', 'litre', 'litres', 'liter', 'liters'].includes(unit) ? quantity * 4 : quantity
       return total
     }
+    if (entry.nutritionIncomplete === true || entry.calories == null || entry.protein == null || entry.carbs == null || entry.fat == null) total.incompleteEntries += 1
     total.calories += numeric(entry.calories)
     total.protein += numeric(entry.protein)
     total.carbs += numeric(entry.carbs)
@@ -40,7 +42,7 @@ export function nutritionTotals(entries: PlainRecord[]): NutritionTotals {
     total.fiber += numeric(entry.fiber)
     total.sugar += numeric(entry.sugar)
     return total
-  }, { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, waterGlasses: 0 })
+  }, { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, waterGlasses: 0, incompleteEntries: 0 })
 }
 
 export function journalDurationMinutes(entries: PlainRecord[], mode: 'planned' | 'actual'): number {
