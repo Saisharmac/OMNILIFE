@@ -3,7 +3,7 @@ import { Activity, Bot, Check, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2
 import type { RecordBase } from './db'
 import type { AppPage } from './app-navigation'
 import { addRecord, updateRecord, removeRecord, db } from './db'
-import { deriveNutritionEnergy } from './domain-nutrition'
+import { deriveNutritionEnergy, knownNutritionValue } from './domain-nutrition'
 import { calculateRecoverySnapshot } from './domain-physiology'
 import { calculateTrainingAnalytics } from './domain-training'
 import { budgetUsageMinor, eventOccursOnDate, summarizeFinance, taskOccursOnDate, toMinor } from './domain'
@@ -684,7 +684,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
             source:'jarvis-approved'
           }})
           recordId=saved.id
-          if(energy.calories!==null)await addRecord({kind:'foodEntry',title:nutritionDraft.name,foodId:nutritionDraft.supplementId,sourceFoodId:nutritionDraft.supplementId,meal:'Supplement',quantity:1,unit:nutritionDraft.unit,date:today,calories:energy.calories,energySource:energy.source,protein:Number(nutrition.protein)||0,carbs:Number(nutrition.carbs)||0,fat:Number(nutrition.fat)||0,foodType:'supplement',supplementId:nutritionDraft.supplementId,nutritionIncomplete:nutrition.protein==null||nutrition.carbs==null||nutrition.fat==null,nutritionSource:energy.source==='label'?'supplement-label':'macro-derived'})
+          if(energy.calories!==null)await addRecord({kind:'foodEntry',title:nutritionDraft.name,foodId:nutritionDraft.supplementId,sourceFoodId:nutritionDraft.supplementId,meal:'Supplement',quantity:1,unit:nutritionDraft.unit,date:today,calories:energy.calories,energySource:energy.source,protein:knownNutritionValue(nutrition.protein),carbs:knownNutritionValue(nutrition.carbs),fat:knownNutritionValue(nutrition.fat),foodType:'supplement',supplementId:nutritionDraft.supplementId,nutritionIncomplete:nutrition.protein==null||nutrition.carbs==null||nutrition.fat==null,nutritionSource:energy.source==='label'?'supplement-label':'macro-derived'})
         }else if(nutritionDraft.kind==='workout'){
           const saved=await addRecord({kind:'setting',title:'training-session',date:today,value:{
             trainingType:nutritionDraft.trainingType,exercise:nutritionDraft.exercise,

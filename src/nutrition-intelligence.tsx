@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Camera, Search, RefreshCw, Save, Utensils, Sparkles, ShieldCheck } from 'lucide-react'
 import type { RecordBase } from './db'
 import { addRecord, updateRecord } from './db'
+import { knownNutritionValue } from './domain-nutrition'
 
 type Nutrient = number | null
 type Food = { name:string; portion:string; quantity:number; unit:string; protein:Nutrient; carbs:Nutrient; fat:Nutrient; fiber:Nutrient; sugar:Nutrient; micronutrients:Record<string,Nutrient>; confidence:string; assumptions:string; base?:Record<string,Nutrient> }
@@ -11,7 +12,7 @@ const field:React.CSSProperties={width:'100%',padding:'10px 12px',borderRadius:1
 const label:React.CSSProperties={display:'grid',gap:6,fontSize:12,color:'var(--muted,#94a3b8)'}
 const grid:React.CSSProperties={display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(135px,1fr))',gap:10}
 const n=(v:unknown)=>Number.isFinite(Number(v))?Number(v):0
-const known=(v:unknown):Nutrient=>{if(v===null||v===undefined||v==='')return null;const value=Number(v);return Number.isFinite(value)&&value>=0?value:null}
+const known=knownNutritionValue
 const macroKcal=(p:number,c:number,f:number)=>Math.round(n(p)*4+n(c)*4+n(f)*9)
 async function toBase64(file:File){return await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]||'');reader.onerror=reject;reader.readAsDataURL(file)})}
 function normalizeFoods(items:any[]):Food[]{return (Array.isArray(items)?items:[]).map((f:any)=>({name:String(f.name||'Unidentified food'),portion:String(f.portion||'1 serving'),quantity:1,unit:'servings',protein:known(f.protein),carbs:known(f.carbs),fat:known(f.fat),fiber:known(f.fiber),sugar:known(f.sugar),micronutrients:f.micronutrients&&typeof f.micronutrients==='object'?Object.fromEntries(Object.entries(f.micronutrients).map(([key,value])=>[key,known(value)])):{},confidence:String(f.confidence||'medium'),assumptions:String(f.assumptions||''),base:{protein:known(f.protein),carbs:known(f.carbs),fat:known(f.fat),fiber:known(f.fiber),sugar:known(f.sugar)}}))}
@@ -58,7 +59,7 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
    await onRefresh()
   }catch(e:any){setError(e.message||'Could not analyse the food.')}finally{setBusy(false)}
  }
- function editFood(index:number,patch:Partial<Food>){setFoods(old=>old.map((f,i)=>{if(i!==index)return f;const next={...f,...patch};if(patch.quantity!==undefined)next.quantity=Math.max(0,n(patch.quantity));if(patch.protein!==undefined||patch.carbs!==undefined||patch.fat!==undefined||patch.fiber!==undefined||patch.sugar!==undefined)next.base={protein:n(next.protein),carbs:n(next.carbs),fat:n(next.fat),fiber:n(next.fiber),sugar:n(next.sugar)};return next}))}
+ function editFood(index:number,patch:Partial<Food>){setFoods(old=>old.map((f,i)=>{if(i!==index)return f;const next={...f,...patch};if(patch.quantity!==undefined)next.quantity=Math.max(0,n(patch.quantity));if(patch.protein!==undefined||patch.carbs!==undefined||patch.fat!==undefined||patch.fiber!==undefined||patch.sugar!==undefined)next.base={protein:known(next.protein),carbs:known(next.carbs),fat:known(next.fat),fiber:known(next.fiber),sugar:known(next.sugar)};return next}))}
  async function saveAnalysisToLibrary(notify=true){
   if(!foods.length)return [] as string[]
   const savedIds:string[]=[]

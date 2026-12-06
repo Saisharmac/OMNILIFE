@@ -15,6 +15,10 @@ function presentNumber(value: unknown): number | null {
   const number = Number(value)
   return Number.isFinite(number) && number >= 0 ? number : null
 }
+/** Normalize a nutrient while preserving unknown values as null and explicit zero as zero. */
+export function knownNutritionValue(value: unknown): number | null {
+  return presentNumber(value)
+}
 /** Prefer declared label energy. If absent, estimate from available macros using 4/4/9 kcal/g. */
 export function deriveNutritionEnergy(input: NutritionMacros): NutritionEnergy {
   const label = presentNumber(input.calories)
