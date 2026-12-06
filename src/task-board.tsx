@@ -15,12 +15,16 @@ export function taskScheduledDate(task: RecordBase): string {
 }
 
 export function taskDueDate(task: RecordBase): string {
-  return String(task.date || task.end || task.start || '').slice(0, 10)
+  return String(task.date || '').slice(0, 10)
+}
+
+export function taskSortDate(task: RecordBase): string {
+  return taskDueDate(task) || taskScheduledDate(task)
 }
 
 export function compareTasksByDueDate(a: RecordBase, b: RecordBase): number {
-  const dueA = taskDueDate(a) || '9999-12-31'
-  const dueB = taskDueDate(b) || '9999-12-31'
+  const dueA = taskSortDate(a) || '9999-12-31'
+  const dueB = taskSortDate(b) || '9999-12-31'
   if (dueA !== dueB) return dueA.localeCompare(dueB)
   const timeA = String(a.start || '').slice(11, 16) || '99:99'
   const timeB = String(b.start || '').slice(11, 16) || '99:99'
@@ -78,7 +82,7 @@ export default function TaskBoard({ tasks, today = localDateKey(), onEdit, onSta
           ))}
         </div>
         <small className="task-board-date-hint">
-          {dateScope === 'Today' ? `Only tasks scheduled to start on ${today} are shown` : dateScope === 'Upcoming' ? 'Future scheduled tasks only' : dateScope === 'Overdue' ? 'Past-due tasks that are still active' : 'All tasks, sorted by due date'}
+          {dateScope === 'Today' ? `Tasks scheduled to start today, or due today when no start time is set (${today})` : dateScope === 'Upcoming' ? 'Future scheduled tasks; due-date-only tasks use their due date' : dateScope === 'Overdue' ? 'Tasks with an explicit past due date that are still active' : 'All task instances, sorted by due date then scheduled date'}
           {' · '}{scopedTasks.length} {scopedTasks.length === 1 ? 'task' : 'tasks'}
         </small>
       </div>
@@ -92,7 +96,9 @@ export default function TaskBoard({ tasks, today = localDateKey(), onEdit, onSta
           <div className="task-lane-cards">
             {grouped[status].map(task => {
               const checklist = Array.isArray(task.checklist) ? task.checklist : []
-              const completedChecks = checklist.filter((item: any) => !!item.done).length
+              const completedChecks = checklist.filter((item: any) => typeof item === 'object' && !!item.done).length
+              const dueDate = taskDueDate(task)
+              const scheduledDate = taskScheduledDate(task)
               return (
                 <article className="task-board-card" key={task.id}>
                   <button type="button" className="task-board-open" onClick={() => onEdit(task)}>
@@ -100,8 +106,8 @@ export default function TaskBoard({ tasks, today = localDateKey(), onEdit, onSta
                     <b>{task.title}</b>
                     {task.description && <small>{task.description}</small>}
                     <span className="task-board-meta">
-                      {task.date && <span className={overdue(task) ? 'is-overdue' : ''}>{overdue(task) ? 'Overdue · ' : 'Due · '}{task.date}</span>}
-                      {task.start && <span>{task.start.slice(11, 16)}{task.end ? '–' + task.end.slice(11, 16) : ''}</span>}
+                      {dueDate && <span className={overdue(task) ? 'is-overdue' : ''}>{overdue(task) ? 'Overdue · ' : 'Due · '}{dueDate}</span>}
+                      {task.start && <span>Scheduled · {scheduledDate}{task.start.includes('T') ? ' · ' + task.start.slice(11, 16) + (task.end && task.end.includes('T') ? '–' + task.end.slice(11, 16) : '') : ''}</span>}
                       {task.recurrenceSource && <span>Recurring occurrence</span>}
                       {task.recurrence && task.recurrence !== 'None' && <span>Repeats {task.recurrence}{task.recurrence === 'Weekly' && task.recurrenceDay ? ' · ' + task.recurrenceDay : ''}</span>}
                       {Number(task.estimate) > 0 && <span>{task.estimate} min</span>}
