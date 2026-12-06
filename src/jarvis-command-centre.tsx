@@ -422,7 +422,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     const result=await executeFinanceAction(financeDraft,true)
     if(!result.ok){
       onNotice(result.message)
-      if(result.recordIds?.length)setFinanceDraft(null)
+      if(result.message.includes('No duplicate was created'))setFinanceDraft(null)
       return
     }
     const savedDraft=financeDraft
