@@ -32,7 +32,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   useEffect(()=>{
     let stopped=false
     const evaluate=async()=>{
-      if(stopped||document.visibilityState==='hidden'||checkIn)return
+      if(stopped||!ready||document.visibilityState==='hidden'||checkIn)return
       const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{}
       if(pref.paused||pref.proactiveEnabled===false)return
       const hour=new Date().getHours()
@@ -59,7 +59,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener('visibilitychange',resume)}
   },[records,checkIn,today,openTasks,habits])
 
-  function say(text:string){
+  useEffect(()=>{if(checkIn)onNotice(`JARVIS check-in: Did you complete “${checkIn.title}”? Open the JARVIS workspace to respond.`)},[checkIn?.id])\n  function say(text:string){
     if(!('speechSynthesis'in window)){setVoiceError('Speech playback is not supported in this browser.');return}
     window.speechSynthesis.cancel()
     const utterance=new SpeechSynthesisUtterance(text)
