@@ -1,6 +1,6 @@
 # Changelog
 
-## 11.1.0 — JARVIS Command Centre (development)
+## 11.0.0 — JARVIS Command Centre
 - Added a hybrid JARVIS workspace with push-to-talk voice input, speech playback, interruption controls and text fallback.
 - Added local conversational commands for tomorrow planning and today/tomorrow task summaries.
 - Added an approval-first tomorrow task draft; tasks are created only after explicit approval.
