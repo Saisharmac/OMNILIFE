@@ -1,23 +1,26 @@
 # Changelog
 
+## 18.0.0 — Hands-free JARVIS voice sessions
+- Added an explicitly started voice session that listens after each spoken response, with a visible active state and manual stop.
+- Voice session automatically ends after five minutes and stops on microphone permission errors or component teardown.
+- Added a two-step hands-free tomorrow planning dialogue: ask to plan, then speak tasks/activities/habits; all items remain drafts until approval.
+- Retained one-shot push-to-talk, text fallback and no always-on wake-word behavior.
+- Voice session uses existing locally stored voice language and TTS settings.
+- No IndexedDB schema migration; updated application version to 18.0.0 and service-worker cache to v24.
+
 ## 17.0.0 — Proactive JARVIS notifications
-- Added optional browser notification permission and local enablement preference.
-- Proactive task, habit and evening-planning check-ins can surface as OS notifications when OMNILIFE is backgrounded and browser permission is granted.
-- Notification clicks focus the existing app and navigate to the JARVIS Command Centre; if closed, the app opens with a JARVIS route hint.
-- In-app check-ins remain available when notifications are unsupported or denied.
-- Scheduler remains best-effort while the PWA is open; no guarantee of closed-app delivery or server push.
-- No IndexedDB schema migration; notification preference uses existing JARVIS settings.
-- Updated app version to 17.0.0 and service-worker cache to v23.
+- Added opt-in browser notifications for active-app background check-ins.
+- Notification clicks focus the app and route to JARVIS; no server push or closed-app delivery guarantee.
+- No schema migration; updated service-worker cache to v23.
 
 ## 16.0.0 — Context-aware JARVIS specialists
-- Added specialist focus modes and per-request opt-in aggregate context sharing for productivity, finance, nutrition and local memories.
-- All context categories default off; visible previews and exact-payload approval.
-- Consent resets when the message, specialist mode or context selection changes.
+- Added specialist modes and explicitly approved per-request aggregate context for productivity, finance, nutrition and local memory.
+- Context toggles default off, with previews and consent reset on payload changes.
 - No schema migration; updated service-worker cache to v22.
 
 ## 15.0.0 — Voice profiles and command chaining
 - Added local speech language, device voice selection and adjustable spoken reply speed.
-- Added chained task commands as one reviewable proposal batch.
+- Added chained task commands as one approval-first proposal batch.
 - Graceful microphone and speech fallbacks; no always-on wake word.
 - No schema migration; updated service-worker cache to v21.
 
