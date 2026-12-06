@@ -13,8 +13,8 @@ self.addEventListener('notificationclick', event => {
   })());
 });
 
-const CACHE = 'omnilife-shell-v56';
-const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
+const CACHE = 'omnilife-shell-v57';
+const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './omni-avatar-96.png', './favicon-64.png'];
 
 const scopeUrl = (path) => new URL(path, self.registration.scope).toString();
 const isSameOrigin = (url) => url.origin === self.location.origin;
