@@ -72,7 +72,8 @@ export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture
     const aliases=records.filter(record=>record.kind==='setting'&&record.title==='omni-alias'&&record.value?.active!==false&&record.value?.domain==='nutrition-food'&&norm(String(record.value?.alias||''))===query)
     const targets=[...new Set(aliases.map(alias=>String(alias.value?.targetId||'')))]
     found=targets.map(id=>foods.find(item=>item.id===id)).filter((item):item is RecordBase=>!!item)
-    if(!found.length&&!aliases.length){
+    const archivedDirect=records.some(record=>record.kind==='food'&&record.active===false&&(norm(record.title)===query||norm(record.title).includes(query)||query.includes(norm(record.title))))
+    if(!found.length&&!aliases.length&&!archivedDirect){
       const reference=builtInFood(query)
       if(reference)found=[reference]
     }
