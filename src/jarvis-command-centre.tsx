@@ -5,16 +5,18 @@ import type { AppPage } from './app-navigation'
 import { addRecord, updateRecord, removeRecord, db } from './db'
 import { calculateRecoverySnapshot } from './domain-physiology'
 import { calculateTrainingAnalytics } from './domain-training'
-import { eventOccursOnDate, taskOccursOnDate } from './domain'
+import { budgetUsageMinor, eventOccursOnDate, summarizeFinance, taskOccursOnDate, toMinor } from './domain'
 import { findScheduleConflicts } from './domain-schedule'
 import { parseTaskIntent } from './omni-task-intent'
 import { parseJournalIntent, type JournalIntent } from './omni-journal-intent'
 import { resolveFoodCapture } from './omni-food-capture'
+import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance-intent'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
 type NutritionDraft = { kind:'supplement'; supplementId:string; name:string; dose:number; unit:string } | { kind:'workout'; exercise:string; trainingType:string; muscleGroups:string[]; sets:number; reps:number; weightKg:number; rpe:number; durationMinutes:number } | { kind:'food'; foodId:string; name:string; quantity:number; unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number; sugar:number; sourceText:string }
+type FinanceDraft = FinanceTransactionDraft
 type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -50,6 +52,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [memoryDraft,setMemoryDraft]=useState('')
   const [nutritionDraft,setNutritionDraft]=useState<NutritionDraft|null>(null)
   const [journalDraft,setJournalDraft]=useState<JournalIntent|null>(null)
+  const [financeDraft,setFinanceDraft]=useState<FinanceDraft|null>(null)
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const voiceSessionRef=useRef(false)
   const speakingRef=useRef(false)
@@ -233,6 +236,25 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     if(/daily briefing|brief me|morning briefing|evening briefing/i.test(lower)){
       await persistMessage('jarvis',briefingText);say(briefingText);return
     }
+    if(/^(?:finance summary|monthly finance summary|how much did i spend|what did i spend|how much did i earn|what is my income|income this month|expenses this month|what are my loans|loan summary|how much do i owe|budget status|how are my budgets|show my account balances)/i.test(lower)){
+      const accounts=records.filter(r=>r.kind==='account')
+      const transactions=records.filter(r=>r.kind==='transaction')
+      const investments=records.filter(r=>r.kind==='investment')
+      const loans=records.filter(r=>r.kind==='loan')
+      const budgets=records.filter(r=>r.kind==='budget'&&String(r.date||'').slice(0,7)===today.slice(0,7))
+      const summary=summarizeFinance(accounts,transactions,investments,loans,today.slice(0,7))
+      const money=(minor:number)=>'₹'+(minor/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+      const outstanding=loans.reduce((total,loan)=>total+toMinor(loan.outstanding,loan.outstandingMinor),0)
+      const emi=loans.reduce((total,loan)=>total+toMinor(loan.emi,loan.emiMinor),0)
+      const accountLines=accounts.map(account=>account.title+': '+money(summary.accountBalances.get(account.id)||0))
+      const budgetLines=budgets.map(budget=>{
+        const used=budgetUsageMinor(budget,transactions),limit=toMinor(budget.limit,budget.limitMinor)
+        return String(budget.category||budget.title)+': '+money(used)+' of '+money(limit)
+      })
+      const response='Local finance summary for '+today.slice(0,7)+'. Income: '+money(summary.monthIncomeMinor)+'. Expenses including transfer fees: '+money(summary.monthExpensesMinor)+'. Net cash flow: '+money(summary.monthIncomeMinor-summary.monthExpensesMinor)+'. Estimated net worth: '+money(summary.netWorthMinor)+'. Outstanding loans: '+money(outstanding)+' across '+loans.length+' loan(s); listed monthly EMI total: '+money(emi)+'. '+(accountLines.length?'Account balances: '+accountLines.join('; ')+'. ':'No accounts saved yet. ')+(budgetLines.length?'Current budgets: '+budgetLines.join('; ')+'.':'No budgets defined for this month.')+' Figures use only records saved on this device; they are not live bank balances.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+
     if(/^(?:what is|how is|check|tell me).*?(?:recovery|construction|readiness|training stress)/i.test(lower)||/^(?:recovery status|construction status|readiness status)$/i.test(lower)){
       const sessions=records.filter(r=>r.kind==='setting'&&r.title==='training-session')
       const foods=records.filter(r=>r.kind==='foodEntry'&&r.date===today)
@@ -247,6 +269,18 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const taken=records.filter(r=>r.kind==='setting'&&(String(r.title||'').startsWith('supplement-log-')||String(r.title||'').startsWith('supplement-dose-'))&&r.date===today&&r.value?.completed)
       const names=[...new Set(taken.map(x=>String(x.value?.name||'supplement')))]
       const response=taken.length?'Today you logged '+taken.length+' dose event(s): '+names.join(', ')+'.':'No supplements are logged today yet.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    const financeCapture=parseFinanceIntent(records,text,today)
+    if(financeCapture.status==='ready'){
+      setFinanceDraft(financeCapture.draft)
+      const draft=financeCapture.draft
+      const response='I prepared a '+draft.transactionType.toLowerCase()+' proposal for '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(draft.amount)+'. '+(draft.transactionType==='Transfer'?'From '+draft.accountName+' to '+draft.toAccountName+'.':'Account: '+draft.accountName+'.')+' Category: '+draft.category+'. Date: '+draft.date+'. Review the details and explicitly confirm before I write the local Finance record.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(financeCapture.status==='missing'){
+      const choices=financeCapture.choices?.length?' Possible account matches: '+financeCapture.choices.join(', ')+'.':''
+      const response='I recognized a possible '+financeCapture.transactionType.toLowerCase()+' transaction, but I need: '+financeCapture.missing.join(', ')+'. Please provide those details; nothing has been saved.'+choices
       await persistMessage('jarvis',response);say(response);return
     }
     if(/^(?:please\s+)?(?:log|record)\s+(?:a\s+)?(?:workout|exercise|training)\b/i.test(lower)){
@@ -381,6 +415,70 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   async function deleteMemory(item:RecordBase){
     if(!window.confirm('Delete this local OMNI memory?'))return
     await removeRecord(item.id);await onRefresh();onNotice('Local OMNI memory deleted.')
+  }
+  async function approveFinanceAction(){
+    if(!financeDraft)return
+    let recordId=''
+    let auditId=''
+    let duplicate=false
+    const approvedAt=new Date().toISOString()
+    const note='Captured by OMNI from: '+financeDraft.sourceText
+    try{
+      await db.transaction('rw',db.records,async()=>{
+        const recent=await db.records.where('kind').equals('transaction').filter(record=>
+          record.source==='omni-approved-natural-language'&&record.notes===note&&
+          record.transactionType===financeDraft.transactionType&&
+          Number(record.amountMinor)===financeDraft.amountMinor&&
+          record.accountId===financeDraft.accountId&&
+          (record.toAccountId||'')===(financeDraft.toAccountId||'')&&
+          Date.now()-new Date(record.createdAt).getTime()<5*60*1000
+        ).first()
+        if(recent){duplicate=true;return}
+        const saved=await addRecord({
+          kind:'transaction',
+          title:financeDraft.transactionType==='Transfer'?'Transfer':financeDraft.transactionType==='Income'?'Income':'Expense',
+          transactionType:financeDraft.transactionType,
+          amount:financeDraft.amount,amountMinor:financeDraft.amountMinor,
+          accountId:financeDraft.accountId,account:financeDraft.accountName,
+          toAccountId:financeDraft.toAccountId||'',toAccount:financeDraft.toAccountName||'',
+          category:financeDraft.category,date:financeDraft.date,notes:note,
+          source:'omni-approved-natural-language'
+        })
+        recordId=saved.id
+        const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{
+          operation:'finance_transaction_create',recordId,
+          transactionType:financeDraft.transactionType,amountMinor:financeDraft.amountMinor,
+          accountId:financeDraft.accountId,toAccountId:financeDraft.toAccountId||null,
+          sourceText:financeDraft.sourceText,approvedAt
+        }})
+        auditId=audit.id
+      })
+      if(duplicate){
+        onNotice('This same finance command was already recorded recently. I did not create a duplicate.')
+        setFinanceDraft(null)
+        return
+      }
+      const savedRecord=await db.records.get(recordId)
+      const auditRecord=await db.records.get(auditId)
+      if(!savedRecord||savedRecord.kind!=='transaction'||
+        savedRecord.transactionType!==financeDraft.transactionType||
+        Number(savedRecord.amountMinor)!==financeDraft.amountMinor||
+        savedRecord.accountId!==financeDraft.accountId||
+        !auditRecord||auditRecord.value?.recordId!==recordId||
+        auditRecord.value?.operation!=='finance_transaction_create'){
+        throw new Error('The finance record and action receipt could not both be verified.')
+      }
+    }catch(error){
+      const detail=error instanceof Error?error.message:'Unknown storage error'
+      onNotice('OMNI could not verify this finance save. Your proposal is still available; check Finance before retrying. '+detail)
+      return
+    }
+    const savedDraft=financeDraft
+    setFinanceDraft(null)
+    await onRefresh()
+    const amount='₹'+savedDraft.amount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+    const response='Confirmed. I recorded the '+savedDraft.transactionType.toLowerCase()+' of '+amount+' in local Finance. '+(savedDraft.transactionType==='Transfer'?'This updates your OMNILIFE account ledger only; it does not move money between real bank accounts.':'No bank payment or deposit was initiated.')
+    await persistMessage('jarvis',response);say(response);onNotice(response)
   }
   async function approveNutritionAction(){
     if(!nutritionDraft)return
@@ -559,6 +657,13 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending my message and the selected context categories above to Gemini for this request.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
+    {financeDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
+      <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed {financeDraft.transactionType.toLowerCase()}</h3><p>No Finance record has been written yet.</p></div></div>
+      <div className="compact-row"><div className="row-grow"><b>₹{financeDraft.amount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>{financeDraft.transactionType} · {financeDraft.date} · {financeDraft.category}</small><small>{financeDraft.transactionType==='Transfer'?'From: '+financeDraft.accountName+' → To: '+financeDraft.toAccountName:'Account: '+financeDraft.accountName}</small><small>Source: {financeDraft.sourceText}</small></div></div>
+      {financeDraft.transactionType==='Transfer'&&<p className="muted-note">This is an internal OMNILIFE ledger entry only. It does not initiate a bank transfer or payment.</p>}
+      {financeDraft.category==='Other'&&<p className="muted-note">No explicit category was recognized; the proposal uses the app’s existing “Other” category.</p>}
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveFinanceAction()}><ShieldCheck size={15}/> Confirm and save</button><button className="secondary-btn" onClick={()=>setFinanceDraft(null)}>Discard</button></div>
+    </section>}
     {journalDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed journal entry</h3><p>Review the captured activity. No start or end time has been assumed.</p></div></div><div className="compact-row"><div className="row-grow"><b>{journalDraft.title}</b><small>{journalDraft.date} · {journalDraft.category} · {journalDraft.durationMinutes} minutes</small><small>{journalDraft.actual}</small></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveJournalAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setJournalDraft(null)}>Discard</button></div></section>}
     {nutritionDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed nutrition / training log</h3><p>Review this local action. Nothing is written until approval.</p></div></div>{nutritionDraft.kind==='supplement'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.name}</b><small>{nutritionDraft.dose} {nutritionDraft.unit} · 0 kcal · supplement record</small></div></div>:nutritionDraft.kind==='workout'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.exercise}</b><small>{nutritionDraft.trainingType} · {nutritionDraft.sets} sets × {nutritionDraft.reps} reps · {nutritionDraft.weightKg} kg · RPE {nutritionDraft.rpe} · {nutritionDraft.durationMinutes} min</small><small>Muscle groups: {nutritionDraft.muscleGroups.join(', ')||'Not inferred'}</small></div></div>:<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.quantity} {nutritionDraft.unit} · {nutritionDraft.name}</b><small>{nutritionDraft.calories} kcal · {nutritionDraft.protein}g protein · {nutritionDraft.carbs}g carbs · {nutritionDraft.fat}g fat</small><small>Source: {nutritionDraft.sourceText}</small></div></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveNutritionAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setNutritionDraft(null)}>Discard</button></div></section>}{draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
     {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Open Nutrition & Recovery</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
