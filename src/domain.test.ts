@@ -31,6 +31,7 @@ describe('finance calculations', () => {
     expect(accountBalanceMinor(account, transactions)).toBe(20)
     expect(toMinor(0.29)).toBe(29)
     expect(toMinor(12.34, null)).toBe(1234)
+    expect(toMinor(12.34, 1235)).toBe(1235)
   })
 
   it('supports legacy account title references only when unique', () => {
