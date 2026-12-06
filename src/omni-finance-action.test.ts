@@ -5,7 +5,7 @@ import {executeFinanceAction} from './omni-finance-action'
 import type {FinanceTransactionDraft} from './omni-finance-intent'
 
 const draft=(overrides:Partial<FinanceTransactionDraft>={}):FinanceTransactionDraft=>({
-  transactionType:'Expense',amount:250,amountMinor:25000,
+  transactionType:'Expense',title:'Groceries',amount:250,amountMinor:25000,
   accountId:'account-hdfc',accountName:'HDFC Savings',
   category:'Food',date:'2026-12-06',sourceText:'I spent ₹250 on groceries from HDFC Savings',
   ...overrides
