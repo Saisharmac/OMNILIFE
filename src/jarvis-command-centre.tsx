@@ -55,6 +55,22 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const dueTodayCount=openTasks.filter(t=>t.date===today).length
   const eventTodayCount=records.filter(r=>r.kind==='event'&&r.date===today).length
   const pendingHabitCount=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed)).length
+  const scheduleConflicts=useMemo(()=>{
+    const draftBlocks=draft.filter(item=>item.time).map((item,index)=>({id:'draft-'+index,title:item.title,date:item.date,time:String(item.time),duration:Number(item.durationMinutes)||60,isDraft:true}))
+    const savedBlocks=records.filter(r=>r.kind==='task'&&r.time&&r.date&&!['Completed','Cancelled'].includes(r.status||'')).map(r=>({id:r.id,title:r.title,date:r.date,time:String(r.time),duration:Number(r.durationMinutes)||60,isDraft:false}))
+    const blocks=[...draftBlocks,...savedBlocks]
+    const mins=(value:string)=>{const [h,m]=value.split(':').map(Number);return h*60+m}
+    const conflicts:string[]=[]
+    for(let a=0;a<blocks.length;a++)for(let b=a+1;b<blocks.length;b++){
+      const left=blocks[a],right=blocks[b]
+      if(!left.isDraft&&!right.isDraft)continue
+      if(left.date!==right.date)continue
+      const startA=mins(left.time),endA=startA+left.duration
+      const startB=mins(right.time),endB=startB+right.duration
+      if(startA<endB&&startB<endA)conflicts.push(left.title+' overlaps '+right.title+' on '+left.date)
+    }
+    return [...new Set(conflicts)]
+  },[draft,records])
   const briefingText=`Today's briefing. ${overdueCount} overdue tasks, ${dueTodayCount} tasks due today, ${eventTodayCount} events and ${pendingHabitCount} habits awaiting check-in.`
   const briefingDismissed=records.some(r=>r.kind==='setting'&&r.title===`jarvis-briefing-dismissed-${today}`)
   const monthTransactions=records.filter(r=>r.kind==='transaction'&&String(r.date||'').slice(0,7)===today.slice(0,7))
@@ -285,13 +301,13 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     await removeRecord(item.id);await onRefresh();onNotice('Local JARVIS memory deleted.')
   }
   async function approvePlan(){
-    if(!draft.length)return
+    if(!draft.length||scheduleConflicts.length)return
     const created:string[]=[]
     const approvedAt=new Date().toISOString()
     let audit:RecordBase|null=null
     await db.transaction('rw',db.records,async()=>{
-      for(const item of draft){const saved=await addRecord({kind:'task',title:item.title,date:item.date,status:'Not started',priority:item.priority,category:'Personal',source:'jarvis-approved-plan'});created.push(saved.id)}
-      audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'create_tasks',taskIds:created,titles:draft.map(x=>x.title),source:draftSource,approvedAt}})
+      for(const item of draft){const saved=await addRecord({kind:'task',title:item.title,date:item.date,time:item.time,durationMinutes:item.durationMinutes,status:'Not started',priority:item.priority,category:'Personal',source:'jarvis-approved-plan'});created.push(saved.id)}
+      audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'create_tasks',taskIds:created,titles:draft.map(x=>x.title),schedule:draft.map(x=>({title:x.title,date:x.date,time:x.time,durationMinutes:x.durationMinutes})),source:draftSource,approvedAt}})
     })
     if(audit)setLastActionAudit(audit);setDraft([]);await onRefresh()
     const response=`Approved. I created ${created.length} task(s) in your local task list. You can review or undo this batch below.`
@@ -368,7 +384,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending my message and the selected context categories above to Gemini for this request.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
-    {draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row"><span className="tag">{d.priority}</span><div className="row-grow"><b>{d.title}</b><small>{d.date}</small></div><button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
+    {draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
     {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
     <section className="panel"><div className="panel-title"><div><h3>Local JARVIS memory</h3><p>Save useful preferences or context on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>setMemoryDraft(clean(memoryInput))}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>Proposed memory</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>Approve and remember</button><button className="secondary-btn" onClick={()=>setMemoryDraft('')}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.slice(0,6).map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>JARVIS action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
