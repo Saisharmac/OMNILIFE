@@ -40,6 +40,11 @@ describe('OMNI finance intent',()=>{
     expect(r.status).toBe('ready')
     if(r.status==='ready')expect(r.draft.accountId).toBe('a1')
   })
+  it('does not fall through to partial account matching when an approved alias target is stale',()=>{
+    const stale:RecordBase={id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'main account',domain:'finance-account',targetId:'deleted-account',targetName:'Old Main Account',active:true},createdAt:'2026-12-01T00:00:00Z',updatedAt:'2026-12-01T00:00:00Z'}
+    const records=[account('a3','Main Street Bank'),stale]
+    expect(parseFinanceIntent(records,'I spent ₹250 from main account','2026-12-06')).toMatchObject({status:'missing',missing:['account']})
+  })
   it('rejects transfers between the same account',()=>{
     expect(parseFinanceIntent(base,'Transfer 1000 from HDFC Savings to HDFC Savings','2026-12-06')).toMatchObject({status:'missing',missing:['two different accounts']})
   })
