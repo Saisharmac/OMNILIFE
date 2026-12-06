@@ -8,6 +8,13 @@ describe('OMNI food capture',()=>{
  it('asks for quantity when an unquantified plural is used',()=>expect(resolveFoodCapture([food('Banana','1 medium banana')],'I ate bananas')).toEqual({status:'quantity-ambiguous',foodName:'Banana'}))
  it('accepts a natural singular article',()=>expect(resolveFoodCapture([food('Banana','1 medium banana')],'I ate a banana')).toMatchObject({status:'ready',quantity:1}))
  it('does not treat missing nutrition fields as zero',()=>{const item=food('Banana','1 medium banana');delete item.fiber;expect(resolveFoodCapture([item],'I ate banana')).toMatchObject({status:'nutrition-incomplete',foodName:'Banana',missing:['fiber']})})
+ it('resolves a user-approved food alias against the saved catalogue item',()=>{
+  const alias:RecordBase={id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'yellow fruit',domain:'nutrition-food',targetId:'Banana',targetName:'Banana',active:true},createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'}
+  const r=resolveFoodCapture([food('Banana','1 medium banana'),alias],'I ate yellow fruit')
+  expect(r.status).toBe('ready')
+  if(r.status==='ready')expect(r).toMatchObject({food:{title:'Banana'},quantity:1,macros:{calories:105}})
+ })
+ it('ignores aliases that point to a missing food record',()=>expect(resolveFoodCapture([{id:'alias-1',kind:'setting',title:'omni-alias',value:{alias:'yellow fruit',domain:'nutrition-food',targetId:'gone',active:true},createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'}],'I ate yellow fruit')).toEqual({status:'not-found'}))
  it('rejects gram-based descriptions even when they name banana',()=>expect(resolveFoodCapture([food('Banana','100 g banana')],'I ate banana')).toMatchObject({status:'serving-ambiguous'}))
  it('rejects catalogue servings that contain two bananas',()=>expect(resolveFoodCapture([food('Banana','2 medium bananas')],'I ate banana')).toMatchObject({status:'serving-ambiguous'}))
  it('rejects a cup measure when the command asks for a banana',()=>expect(resolveFoodCapture([food('Banana','1 cup mashed banana')],'I ate banana')).toMatchObject({status:'serving-ambiguous'}))
