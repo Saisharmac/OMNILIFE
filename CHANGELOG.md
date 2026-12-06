@@ -1,12 +1,21 @@
 # Changelog
 
+## 13.0.0 — Approval-gated JARVIS actions
+- Added local task proposals from natural-language commands and structured Gemini responses.
+- Gemini proposals are validated and displayed for review; no task is created until the user explicitly approves.
+- Added local task action receipts with source, approved timestamp, titles and created record IDs.
+- Added safe undo for the last JARVIS task batch, limited to unchanged, not-started tasks and requiring a confirmation step.
+- Approved task batches and their audit receipt are committed in a single IndexedDB transaction.
+- Gemini remains per-request consent-gated and receives only the submitted text.
+- No schema migration; all existing local records and the Gemini key are preserved.
+- Updated application version to 13.0.0 and service-worker cache to v19.
+
 ## 12.0.0 — Conversational JARVIS and evening planning
 - Added a consent-gated Gemini conversation path that reuses the API key/model stored locally in Nutrition AI settings.
-- Gemini receives only the exact message submitted for that request; no OMNILIFE task, finance, journal, habit or other records are attached.
+- Gemini receives only the exact message submitted for that request; no app records are attached.
 - Added one-request approval disclosure, AI busy/error states and spoken Gemini responses.
 - Restores recent JARVIS conversation messages from local IndexedDB settings on app startup.
 - Added an evening prompt to prepare tomorrow's tasks, activities, workouts and habits, with approval-first task drafting.
-- Prioritises the evening planning prompt over routine random check-in timing.
 - Preserves the V11 IndexedDB schema and existing local data; no destructive migration.
 - Updated application version to 12.0.0 and service-worker shell cache to v18.
 
@@ -26,9 +35,3 @@
 - Saved reflections in existing local setting records; no IndexedDB schema migration.
 - Added aggregation, local date range, duration and reflection tests.
 - Updated the service-worker shell cache to v14.
-
-## 9.0.0 — Smart Inbox
-- Added triage for overdue open tasks, Inbox tasks and unconverted ideas.
-- Added search, filters, editing, task completion and idea conversion.
-- Kept the inbox derived from existing records; no storage schema change.
-- Updated the service-worker shell cache to v13.
