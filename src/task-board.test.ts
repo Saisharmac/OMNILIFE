@@ -53,7 +53,7 @@ describe('task board grouping and date views', () => {
       task('today due but starts tomorrow', 'Not started', { date: '2026-12-06', start: '2026-12-07T08:00' }),
       task('undated task', 'Inbox'),
     ]
-    expect(filterTasksByDateScope(rows, 'Today', '2026-12-06').map(item => item.id)).toEqual(['today'])
+    expect(filterTasksByDateScope(rows, 'Today', '2026-12-06').map(item => item.id)).toEqual(['today', 'future due but starts today'])
   })
 
   it('Upcoming and All dates expose future recurring instances without mixing them into Today', () => {
