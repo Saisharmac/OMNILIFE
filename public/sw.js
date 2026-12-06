@@ -13,7 +13,7 @@ self.addEventListener('notificationclick', event => {
   })());
 });
 
-const CACHE = 'omnilife-shell-v54';
+const CACHE = 'omnilife-shell-v55';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 
 const scopeUrl = (path) => new URL(path, self.registration.scope).toString();
