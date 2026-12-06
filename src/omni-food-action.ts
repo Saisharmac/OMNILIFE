@@ -72,7 +72,7 @@ function registerFoodActions():void {
             })
             recordId=saved.id
             const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date,value:{
-              operation:'nutrition_food_log_create',recordId,foodId,foodName,quantity,unit:'pieces',
+              operation:'nutrition_food_log_create',recordId,foodId:savedFoodId,foodName,quantity,unit:'pieces',
               macros,sourceText,initiatedAt:context.initiatedAt,approvedAt:new Date().toISOString(),
               idempotencyKey:context.idempotencyKey,confirmed:context.confirmed,
               confirmationPolicy:'undo-window',handler:CREATE_ID
