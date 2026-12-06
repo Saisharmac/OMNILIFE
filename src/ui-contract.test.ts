@@ -92,3 +92,14 @@ describe('OMNILIFE task board UI', () => {
     expect(stylesText).toContain('grid-auto-columns:minmax(78vw,1fr)')
   })
 })
+
+
+describe('OMNILIFE Smart Inbox UI',()=>{
+ it('adds a dedicated inbox route and excludes it from the generic record list',()=>{
+  expect(appText).toContain("inbox:'Smart Inbox'")
+  expect(appText).toContain('<SmartInbox records={records}')
+  expect(appText).toContain("page!=='inbox'")
+  expect(appText).toContain("title:'Smart Inbox'")
+  expect(stylesText).toContain('.smart-inbox{')
+ })
+})

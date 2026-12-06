@@ -80,6 +80,13 @@ The mobile workspace has six primary destinations: **Home, Finance, Plan, Tasks,
 - Archive templates without affecting tasks already created from them.
 - Templates are local `setting` records and launched work uses ordinary `task` records, preserving existing backups and task workflows.
 
+## OMNILIFE 9.0 Smart Inbox
+
+- Triage overdue open tasks, tasks waiting in Inbox, and unconverted ideas from one screen.
+- Search the queue and filter between all items, tasks, or ideas.
+- Open an item in the existing editor, complete a task, or convert an idea using the existing idea-to-task link flow.
+- The inbox is a derived view of existing records; it creates no duplicate queue entries and adds no storage schema.
+
 ## Run locally
 
 1. Install Node.js 20 or newer.
