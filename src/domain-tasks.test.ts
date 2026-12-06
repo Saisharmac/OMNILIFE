@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   isConcreteTask, isRecurringTaskMaster, isTaskActive, normalizeTaskStatus,
-  summarizeTasks, taskDueDate, taskScheduledDate,
+  summarizeTasks, taskDueDate, taskScheduledDate, taskRecurrenceAnchorDate,
 } from './domain-tasks'
 
 const task = (id: string, fields: Record<string, unknown> = {}) => ({
@@ -31,6 +31,7 @@ describe('canonical task classification', () => {
     const item = task('separate dates', { date: '2026-12-10', start: '2026-12-08T11:00' })
     expect(taskScheduledDate(item)).toBe('2026-12-08')
     expect(taskDueDate(item)).toBe('2026-12-10')
+    expect(taskRecurrenceAnchorDate(item)).toBe('2026-12-08')
   })
 
   it('normalizes legacy or unknown statuses safely', () => {
@@ -60,7 +61,7 @@ describe('task summary accounting', () => {
       total: 5,
       percent: 40,
       overdue: 1,
-      scheduledToday: 2,
+      scheduledToday: 1,
       recurringSchedules: 1,
     })
   })
