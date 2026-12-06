@@ -10,7 +10,8 @@ import { findScheduleConflicts } from './domain-schedule'
 import { parseTaskIntent } from './omni-task-intent'
 import { parseJournalIntent, type JournalIntent } from './omni-journal-intent'
 import { resolveFoodCapture } from './omni-food-capture'
-import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance-intent'\nimport { executeFinanceAction } from './omni-finance-action'
+import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance-intent'
+import { executeFinanceAction } from './omni-finance-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
@@ -216,7 +217,8 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     return parseTaskIntent(raw,today,tomorrow()) || {title:'',date:tomorrow(),priority:'Medium'}
   }
   function parseTasks(text:string):DraftTask[]{
-    return text.split(/[,;\n]|\band then\b|\bthen\b|\balso\b/i).map(s=>clean(s).replace(/^and\s+/i,'')).filter(Boolean).map(parseTaskItem).filter(x=>x.title.length>1).slice(0,12)
+    return text.split(/[,;
+]|\band then\b|\bthen\b|\balso\b/i).map(s=>clean(s).replace(/^and\s+/i,'')).filter(Boolean).map(parseTaskItem).filter(x=>x.title.length>1).slice(0,12)
   }
   async function handle(raw:string){
     const text=clean(raw);if(!text)return
@@ -396,7 +398,8 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35,maxOutputTokens:900,responseMimeType:'application/json'}})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
-      const raw=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
+      const raw=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('
+').trim()
       if(!raw)throw new Error('Gemini returned an empty response.')
       let parsed:any
       try{parsed=JSON.parse(raw)}catch{parsed={reply:raw,proposedTasks:[]}}
