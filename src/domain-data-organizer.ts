@@ -5,14 +5,15 @@ export type OrganizerReport = { scanned: number; repairable: number; duplicateCa
 
 const validDate = (value: unknown): value is string => { if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const parsed = new Date(value + 'T12:00:00'); return !Number.isNaN(parsed.getTime()) && parsed.getFullYear() + '-' + String(parsed.getMonth() + 1).padStart(2, '0') + '-' + String(parsed.getDate()).padStart(2, '0') === value }
 const cleanText = (value: unknown) => typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value
-function normalizeLegacyStatus(value: unknown): string {
+function normalizeLegacyStatus(value: unknown): string | undefined {
   const status = String(value ?? '').trim().toLocaleLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
+  if (!status) return 'Not started'
   if (['inbox', 'backlog', 'to do', 'todo', 'pending', 'not started', 'not-started'].includes(status)) return status === 'inbox' ? 'Inbox' : 'Not started'
   if (['in progress', 'doing', 'started', 'active'].includes(status)) return 'In progress'
   if (['completed', 'complete', 'done', 'finished'].includes(status)) return 'Completed'
   if (['deferred', 'postponed', 'on hold'].includes(status)) return 'Deferred'
   if (['cancelled', 'canceled', 'cancel'].includes(status)) return 'Cancelled'
-  return 'Not started'
+  return undefined
 }
 
 function uniqueAccountId(records: RecordBase[], label: unknown): string | undefined {
@@ -37,7 +38,7 @@ export function buildRepairProposal(record: RecordBase, records: RecordBase[]): 
   }
   if (record.kind === 'task') {
     const status = normalizeLegacyStatus(record.status)
-    if (status !== record.status) {
+    if (status && status !== record.status) {
       patch.status = status
       reasons.push('Normalize legacy task status')
     }
