@@ -7,6 +7,7 @@ import { calculateRecoverySnapshot } from './domain-physiology'
 import { calculateTrainingAnalytics } from './domain-training'
 import { eventOccursOnDate, taskOccursOnDate } from './domain'
 import { findScheduleConflicts } from './domain-schedule'
+import { parseTaskIntent } from './omni-task-intent'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
@@ -206,16 +207,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     await addRecord({kind:'setting',title:'jarvis-message',date:today,value:{role,text,createdAt:new Date().toISOString()}})
   }
   function parseTaskItem(raw:string):DraftTask{
-    let title=clean(raw)
-    const timeMatch=title.match(/\b(?:at\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i)
-    let time:string|undefined
-    if(timeMatch){let hour=Number(timeMatch[1]);const minute=Number(timeMatch[2]||0);if(timeMatch[3].toLowerCase()==='pm')hour=hour%12+12;else hour=hour%12;time=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');title=title.replace(timeMatch[0],'')}
-    const durationMatch=title.match(/\bfor\s+(\d+)\s*(min|mins|minutes|hr|hrs|hour|hours)\b/i)
-    let durationMinutes:number|undefined
-    if(durationMatch){durationMinutes=Number(durationMatch[1])*(durationMatch[2].toLowerCase().startsWith('h')?60:1);title=title.replace(durationMatch[0],'')}
-    const date=/\btoday\b/i.test(raw)?today:tomorrow()
-    title=clean(title.replace(/\b(today|tomorrow)\b/ig,'').replace(/^(tomorrow|i will|i'll|need to|want to|add|create)\s+/i,''))
-    return{title,date,priority:/urgent|important|must/i.test(raw)?'High':'Medium',time,durationMinutes}
+    return parseTaskIntent(raw,today,tomorrow()) || {title:'',date:tomorrow(),priority:'Medium'}
   }
   function parseTasks(text:string):DraftTask[]{
     return text.split(/[,;\n]|\band then\b|\bthen\b|\balso\b/i).map(s=>clean(s).replace(/^and\s+/i,'')).filter(Boolean).map(parseTaskItem).filter(x=>x.title.length>1).slice(0,12)

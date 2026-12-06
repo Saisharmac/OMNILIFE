@@ -1,3 +1,10 @@
+## 38.0.0 — Deterministic task intent parsing
+- Replaced the limited task title/date/time extraction with a deterministic parser for task names, Low/Medium/High/Urgent priority, ISO and natural-language dates, 12-hour start times and durations.
+- Supports explicit ordinal dates such as “7th Dec 2026” and morning time phrasing such as “starting at morning 5 am”.
+- Keeps the existing review-before-save task proposal and schedule-conflict gate; task writes remain user-approved.
+- Added parser regression tests for the requested Book list example, date/time formats, defaults, empty input and durations.
+- No IndexedDB schema migration; updated service-worker cache to v45.
+
 ## 37.0.0 — Whole-app guide and local record search
 - Added a page-aware OMNI help catalogue grounded in existing workspaces.
 - Added cross-module local record search; generic search excludes settings and credential-bearing records.
