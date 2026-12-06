@@ -13,6 +13,14 @@ describe('Smart Inbox triage',()=>{
   expect(isOpenTask(row('cancelled','task',{status:'Cancelled'}))).toBe(false)
   expect(getSmartInbox([row('later','task',{date:'2026-12-01',status:'Deferred'})],'2026-12-06').overdueTasks).toEqual([])
  })
+ it('excludes archived tasks and daily plan allocations from triage',()=>{
+  const queue=getSmartInbox([
+   row('archived','task',{status:'Inbox',archived:true}),
+   row('allocation','task',{status:'Inbox',planAllocation:true,allocationType:'daily',planGroupId:'master'}),
+   row('real-inbox','task',{status:'Inbox'}),
+  ],'2026-12-06')
+  expect(queue.inboxTasks.map(task=>task.id)).toEqual(['real-inbox'])
+ })
  it('lists only unconverted Inbox and Exploring ideas',()=>{
   const queue=getSmartInbox([row('idea-inbox','idea',{status:'Inbox'}),row('idea-exploring','idea',{status:'Exploring'}),row('idea-done','idea',{status:'Completed'}),row('idea-linked','idea',{status:'Inbox',convertedTaskId:'task-1'})],'2026-12-06')
   expect(queue.ideas.map(idea=>idea.id).sort()).toEqual(['idea-exploring','idea-inbox'])
