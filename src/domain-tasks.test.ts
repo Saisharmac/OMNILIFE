@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isConcreteTask, isRecurringTaskMaster, isTaskActive, normalizeTaskStatus,
+  isConcreteTask, isRecurringTaskMaster, isRecurringSchedulePaused, isTaskActive, normalizeTaskStatus,
   summarizeTasks, taskDueDate, taskScheduledDate, taskRecurrenceAnchorDate,
 } from './domain-tasks'
 
@@ -18,6 +18,16 @@ describe('canonical task classification', () => {
     expect(isRecurringTaskMaster(occurrence)).toBe(false)
     expect(isConcreteTask(occurrence)).toBe(true)
     expect(isConcreteTask(oneOff)).toBe(true)
+  })
+
+  it('keeps first-occurrence status independent from the recurring schedule state', () => {
+    const completedSeed = task('weekly seed', { recurrence: 'Weekly', date: '2026-12-06', status: 'Completed', recurrenceState: 'Active' })
+    const pausedRule = task('paused rule', { recurrence: 'Weekly', date: '2026-12-06', status: 'Not started', recurrenceState: 'Paused' })
+    const legacyCancelledRule = task('legacy paused rule', { recurrence: 'Weekly', date: '2026-12-06', status: 'Cancelled' })
+    expect(isRecurringSchedulePaused(completedSeed)).toBe(false)
+    expect(isRecurringSchedulePaused(pausedRule)).toBe(true)
+    expect(isRecurringSchedulePaused(legacyCancelledRule)).toBe(true)
+    expect(normalizeTaskStatus(completedSeed.status)).toBe('Completed')
   })
 
   it('does not treat a scheduled start as a deadline', () => {
