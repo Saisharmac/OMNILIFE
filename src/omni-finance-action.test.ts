@@ -43,7 +43,7 @@ describe('OMNI finance action registry integration',()=>{
   it('writes an internal transfer only after explicit approval',async()=>{
     const now=new Date().toISOString()
     await db.records.add({id:'account-sbi',kind:'account',title:'SBI Salary',createdAt:now,updatedAt:now})
-    const transfer=draft({transactionType:'Transfer',toAccountId:'account-sbi',toAccountName:'SBI Salary'})
+    const transfer=draft({transactionType:'Transfer',title:'Account transfer',toAccountId:'account-sbi',toAccountName:'SBI Salary'})
     const result=await executeFinanceAction(transfer,true)
     expect(result.ok).toBe(true)
     expect(await allRecords('transaction')).toHaveLength(1)
