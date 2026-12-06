@@ -80,6 +80,14 @@ describe('tasks, calendar and time', () => {
       .toEqual({ completed: 1, total: 2, percent: 50 })
   })
 
+  it('counts a dated recurring seed as the first task while excluding an unanchored schedule rule', () => {
+    expect(taskProgress([
+      { status: 'Completed', recurrence: 'Weekly', date: '2026-12-06' },
+      { status: 'Completed', recurrence: 'Weekly' },
+      { status: 'In progress', recurrenceSource: 'rule-id' },
+    ])).toEqual({ completed: 1, total: 2, percent: 50 })
+  })
+
   it('excludes deferred and cancelled items from today priority counts', () => {
     expect(isPendingToday({ date: '2026-12-06', status: 'Not started' }, '2026-12-06')).toBe(true)
     expect(isPendingToday({ date: '2026-12-06', status: 'Deferred' }, '2026-12-06')).toBe(false)
