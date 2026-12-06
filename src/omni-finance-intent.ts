@@ -88,11 +88,14 @@ function accountMatches(text:string,accounts:RecordBase[],aliases:RecordBase[]=[
     return name.length>0&&(` ${q} `).includes(` ${name} `)
   })
   if(exact.length)return exact.sort((a,b)=>normalize(b.title).length-normalize(a.title).length)
-  const aliasTargets=aliases.filter(record=>{
+  const matchingAliases=aliases.filter(record=>{
     const alias=normalize(String(record.value?.alias||''))
     return alias.length>0&&(` ${q} `).includes(` ${alias} `)
-  }).map(record=>accounts.find(account=>account.id===record.value?.targetId)).filter((account):account is RecordBase=>!!account)
-  if(aliasTargets.length)return [...new Map(aliasTargets.map(account=>[account.id,account])).values()]
+  })
+  if(matchingAliases.length){
+    const aliasTargets=matchingAliases.map(record=>accounts.find(account=>account.id===record.value?.targetId)).filter((account):account is RecordBase=>!!account)
+    return [...new Map(aliasTargets.map(account=>[account.id,account])).values()]
+  }
   const words=new Set(q.split(' ').filter(Boolean))
   return accounts.filter(account=>
     normalize(account.title).split(' ').some(word=>word.length>=3&&words.has(word))
