@@ -1,3 +1,12 @@
+## 34.0.0 — Mobile interaction and motion refinement
+- Improved keyboard focus visibility and touch ergonomics for primary actions, navigation, record controls and form fields.
+- Added coarse-pointer and hoverless-device interaction fallbacks so 3D hover effects do not interfere with touch use.
+- Added Android safe-area spacing for floating actions, quick capture and notifications.
+- Shortened workspace entrance motion and reduced stagger delays to improve perceived responsiveness.
+- Preserved reduced-motion preference and system-level reduced-motion behaviour.
+- No data or IndexedDB schema changes.
+- Updated service-worker cache to v40.
+
 ## 33.0.0 — Calendar-aware life orchestration
 - Extended JARVIS tomorrow queries and planning context to include recurring tasks, calendar events and overdue commitments.
 - Added a shared schedule-conflict engine that checks proposed tasks against saved timed tasks and calendar events, including datetime-local task blocks and recurring commitments.
