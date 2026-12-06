@@ -20,6 +20,7 @@ import { executeLoanAction } from './omni-loan-action'
 import { parseAliasIntent, type AliasDraft } from './omni-alias-intent'
 import { executeAliasAction } from './omni-alias-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
+import { buildOmniGeminiPrompt, describeOmniCapabilities, parseOmniGeminiResponse, rankOmniCapabilities } from './omni-ai-intelligence'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
@@ -56,6 +57,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [includeProductivity,setIncludeProductivity]=useState(false)
   const [includeFinance,setIncludeFinance]=useState(false)
   const [includeNutrition,setIncludeNutrition]=useState(false)
+  const [includeConversation,setIncludeConversation]=useState(false)
   const [agentMode,setAgentMode]=useState('General')
   const [memoryInput,setMemoryInput]=useState('')
   const [memoryDraft,setMemoryDraft]=useState('')
@@ -246,7 +248,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       await persistMessage('jarvis',response);say(response);return
     }
     if(/^(?:how do i|how can i|where can i|explain|help|what can you do)\b/i.test(text)){
-      const response=getOmniHelp(text,currentPage)
+      const response=getOmniHelp(text,currentPage)+' '+describeOmniCapabilities(text,currentPage)
       await persistMessage('jarvis',response);say(response);return
     }
     if(/daily briefing|brief me|morning briefing|evening briefing/i.test(lower)){
@@ -458,7 +460,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response='I can open Finance, Tasks, Plan, Nutrition, Journal, Insights and other workspaces by voice. I can open workspaces, prepare tomorrow’s plan, log supplements and workouts after your approval, and report estimated recovery/readiness from your local logs.'
       await persistMessage('jarvis',response);say(response);return
     }
-    const response='I have captured that in our local conversation. I do not have a safe, verified action for that command yet. Try “plan tomorrow”, “what are my tasks today?”, or “what is scheduled tomorrow?”.'
+    const response='I could not match that exact sentence to a verified local action. '+describeOmniCapabilities(text,currentPage)+' You can also choose Ask Gemini for deeper reasoning; it will not change records by itself.'
     await persistMessage('jarvis',response);say(response)
   }
   async function send(){const text=input;setInput('');await handle(text)}
@@ -477,16 +479,15 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       if(includeProductivity)approvedContext.productivity={openTasks:openTasks.length,overdueTasks:overdueCount,tasksDueToday:dueTodayCount,eventsToday:eventTodayCount,pendingHabits:pendingHabitCount}
       if(includeFinance){const month=today.slice(0,7);const tx=records.filter(r=>r.kind==='transaction'&&String(r.date||'').slice(0,7)===month);approvedContext.financeAggregate={month,income:tx.filter(r=>r.transactionType==='Income').reduce((s,r)=>s+Number(r.amount||0),0),expenses:tx.filter(r=>r.transactionType==='Expense').reduce((s,r)=>s+Number(r.amount||0),0),currency:'INR'}}
       if(includeNutrition){const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===today);approvedContext.nutritionAggregate={date:today,loggedMeals:meals.length,calories:meals.reduce((s,r)=>s+Number(r.calories||0),0),proteinGrams:meals.reduce((s,r)=>s+Number(r.protein||0),0),carbsGrams:meals.reduce((s,r)=>s+Number(r.carbs||0),0),fatGrams:meals.reduce((s,r)=>s+Number(r.fat||0),0)}}
-      const prompt='You are OMNI, a careful personal productivity assistant. Specialist focus selected by the user: '+agentMode+'. Adapt the style and analysis to this focus without making unsupported claims. Return one JSON object with keys reply (string) and proposedTasks (array). Each proposedTasks item must have title (string), date (YYYY-MM-DD), priority (Low, Medium, High or Urgent), optional time (24-hour HH:MM) and optional durationMinutes (integer). If a time is not stated, omit it. Only propose tasks if the user clearly asks to create, add, schedule or plan tasks; otherwise return an empty array. Resolve today and tomorrow relative to the user local date '+today+'. Do not claim you changed records. Do not provide medical diagnoses or personalised investment recommendations. Keep reply concise. The following local context categories were explicitly approved for this request; empty object means no local context: '+JSON.stringify(approvedContext)+'. User message: '+text
+      const prompt=buildOmniGeminiPrompt({today,specialist:agentMode,context:approvedContext,userMessage:text,recentConversation:includeConversation?messages.slice(-8):undefined})
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35,maxOutputTokens:900,responseMimeType:'application/json'}})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
       const raw=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
       if(!raw)throw new Error('Gemini returned an empty response.')
-      let parsed:any
-      try{parsed=JSON.parse(raw)}catch{parsed={reply:raw,proposedTasks:[]}}
-      const answer=String(parsed.reply||raw)
-      const proposed=Array.isArray(parsed.proposedTasks)?parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\d{4}-\d{2}-\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium',time:/^\d{2}:\d{2}$/.test(String(item?.time||''))?String(item.time):undefined,durationMinutes:Number.isFinite(Number(item?.durationMinutes))?Math.min(480,Math.max(15,Number(item.durationMinutes))):undefined})).filter((item:DraftTask)=>item.title.length>1).slice(0,12):[]
+      const parsed=parseOmniGeminiResponse(raw)
+      const answer=parsed.reply
+      const proposed=parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium',time:/^\\d{2}:\\d{2}$/.test(String(item?.time||''))?String(item.time):undefined,durationMinutes:Number.isFinite(Number(item?.durationMinutes))?Math.min(480,Math.max(15,Number(item.durationMinutes))):undefined})).filter((item:DraftTask)=>item.title.length>1).slice(0,12)
       if(proposed.length){setDraft(proposed);setDraftSource('Gemini proposal');}
       await persistMessage('jarvis',proposed.length?answer+' I prepared a task proposal below. Nothing will be saved until you approve it.':answer);say(answer)
     }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
@@ -785,6 +786,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
         {messages.map((m,i)=><div key={i} style={{justifySelf:m.role==='you'?'end':'start',maxWidth:'90%',padding:'10px 13px',borderRadius:14,background:m.role==='you'?'rgba(56,189,248,.13)':'var(--surface,#0b1220)',border:'1px solid var(--line,#263244)'}}><small style={{display:'block',color:'#38bdf8',marginBottom:3}}>{m.role==='you'?'YOU':'OMNI'}</small>{m.text}</div>)}
       </div>
       <div style={{display:'flex',gap:8,marginTop:14,flexWrap:'wrap'}}><input aria-label="Message OMNI" value={input} onChange={e=>{setInput(e.target.value);setAiConsent(false)}} onKeyDown={e=>{if(e.key==='Enter')void send()}} placeholder="Say or type: plan tomorrow…" style={{flex:1,minWidth:0}}/><button className="primary-btn" onClick={()=>void send()} disabled={!input.trim()||aiBusy} aria-label="Send local command"><Send size={16}/> Local</button><button className="secondary-btn" onClick={()=>void askGemini()} disabled={!input.trim()||aiBusy}><Sparkles size={16}/>{aiBusy?'Thinking…':'Ask Gemini'}</button></div>
+      <div style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:10}} aria-label="Suggested OMNI commands"><span className="muted-note">Try a command:</span>{rankOmniCapabilities(input,currentPage,4).map(capability=><button key={capability.id} type="button" className="secondary-btn" aria-label={'Use example: '+capability.example} onClick={()=>{setInput(capability.example);setAiConsent(false)}}>{capability.label}</button>)}</div>
       <div className="setting-row"><div><b>OMNI specialist</b><small>Choose the lens for this reply.</small></div><select value={agentMode} onChange={e=>{setAgentMode(e.target.value);setAiConsent(false)}}><option>General</option><option>Productivity</option><option>Finance</option><option>Nutrition</option><option>Learning</option><option>Strategy</option></select></div>
       <div className="panel-title" style={{marginTop:12}}><div><h3>Optional local context</h3><p>All categories are off by default. Select only what you want OMNI to use for this one Gemini request.</p></div></div>
 
@@ -792,6 +794,8 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeProductivity} onChange={e=>{setIncludeProductivity(e.target.checked);setAiConsent(false)}}/>Include productivity counts: open/overdue tasks, today's tasks, events and pending habits. No task titles or notes.</label>
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeFinance} onChange={e=>{setIncludeFinance(e.target.checked);setAiConsent(false)}}/>Include current-month aggregate income and expenses only. No account names or transaction details.</label>
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeNutrition} onChange={e=>{setIncludeNutrition(e.target.checked);setAiConsent(false)}}/>Include today's logged meal totals: calories and macros only.</label>
+      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeConversation} onChange={e=>{setIncludeConversation(e.target.checked);setAiConsent(false)}}/>Include the last eight OMNI conversation messages. These may contain personal details.</label>
+      {includeConversation&&<p className="muted-note">Preview: up to {Math.min(8,messages.length)} recent messages will accompany your request. Conversation history stays local unless you approve this option for Gemini.</p>}
       {includeProductivity&&<p className="muted-note">Preview: {openTasks.length} open tasks · {overdueCount} overdue · {dueTodayCount} due today · {eventTodayCount} events · {pendingHabitCount} pending habits.</p>}
       {includeFinance&&<p className="muted-note">Preview: current-month aggregate income ₹{monthIncome.toLocaleString('en-IN')} · expenses ₹{monthExpenses.toLocaleString('en-IN')}.</p>}
       {includeNutrition&&<p className="muted-note">Preview: today's {todayMeals.length} logged meals · {todayCalories} kcal · {todayProtein} g protein.</p>}
