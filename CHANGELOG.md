@@ -1,3 +1,10 @@
+## 37.0.0 — Whole-app guide and local record search
+- Added a page-aware OMNI help catalogue grounded in existing workspaces.
+- Added cross-module local record search; generic search excludes settings and credential-bearing records.
+- Search results identify record type/date and route a unique match to its owning workspace.
+- Help and local search work without Gemini; no IndexedDB schema migration.
+- Updated service-worker cache to v44.
+
 ## 36.0.0 — OMNI foundation and live clock
 - Renamed visible assistant navigation and presentation to OMNI while retaining legacy page IDs, IndexedDB setting keys, message records and audit identifiers for backwards compatibility.
 - Added an isolated live local clock with seconds to the application header; one-second updates are contained in a dedicated component rather than the dashboard tree.
