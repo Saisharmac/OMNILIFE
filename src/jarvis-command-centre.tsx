@@ -57,6 +57,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [agentMode,setAgentMode]=useState('General')
   const [memoryInput,setMemoryInput]=useState('')
   const [memoryDraft,setMemoryDraft]=useState('')
+  const [memoryEditId,setMemoryEditId]=useState('')
   const [nutritionDraft,setNutritionDraft]=useState<NutritionDraft|null>(null)
   const [journalDraft,setJournalDraft]=useState<JournalIntent|null>(null)
   const [financeDraft,setFinanceDraft]=useState<FinanceDraft|null>(null)
@@ -77,6 +78,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const openTasks=useMemo(()=>records.filter(r=>r.kind==='task'&&!['Completed','Cancelled','Deferred'].includes(r.status||'Not started')),[records])
   const habits=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),[records])
   const memoryItems=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='jarvis-memory-item').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt))),[records])
+  const actionHistory=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='jarvis-action-audit').sort((a,b)=>String(b.value?.approvedAt||b.value?.deletedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.value?.deletedAt||a.createdAt))).slice(0,15),[records])
   const approvedAliases=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='omni-alias'&&r.value?.active!==false),[records])
   const overdueCount=openTasks.filter(t=>t.date&&t.date<today).length
   const dueTodayCount=openTasks.filter(t=>t.date===today).length
@@ -475,12 +477,44 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   }
   async function approveMemory(){
     const text=clean(memoryDraft);if(!text)return
-    await addRecord({kind:'setting',title:'jarvis-memory-item',date:today,value:{text,category:'personal',source:'user-approved',approvedAt:new Date().toISOString()}})
-    setMemoryDraft('');setMemoryInput('');await onRefresh();onNotice('OMNI saved a local memory on this device.')
+    const approvedAt=new Date().toISOString()
+    try{
+      await db.transaction('rw',db.records,async()=>{
+        if(memoryEditId){
+          const existing=await db.records.get(memoryEditId)
+          if(!existing||existing.kind!=='setting'||existing.title!=='jarvis-memory-item')throw new Error('That saved memory no longer exists. Refresh the memory list before editing.')
+          await updateRecord(existing.id,{value:{...existing.value,text,source:'user-approved-edited',approvedAt}})
+          await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'preference_memory_update',recordId:existing.id,sourceText:text,approvedAt,confirmed:true}})
+        }else{
+          const saved=await addRecord({kind:'setting',title:'jarvis-memory-item',date:today,value:{text,category:'personal',source:'user-approved',approvedAt}})
+          await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'preference_memory_create',recordId:saved.id,sourceText:text,approvedAt,confirmed:true}})
+        }
+      })
+    }catch(error){
+      onNotice(error instanceof Error?error.message:'The local memory could not be saved.')
+      return
+    }
+    setMemoryDraft('');setMemoryInput('');setMemoryEditId('')
+    await onRefresh();onNotice(memoryEditId?'Local OMNI memory updated.':'OMNI saved a local memory on this device.')
+  }
+  async function editMemory(item:RecordBase){
+    setMemoryEditId(item.id)
+    setMemoryDraft(String(item.value?.text||''))
   }
   async function deleteMemory(item:RecordBase){
     if(!window.confirm('Delete this local OMNI memory?'))return
-    await removeRecord(item.id);await onRefresh();onNotice('Local OMNI memory deleted.')
+    let removed=false
+    await db.transaction('rw',db.records,async()=>{
+      const current=await db.records.get(item.id)
+      if(!current||current.kind!=='setting'||current.title!=='jarvis-memory-item')return
+      await removeRecord(current.id)
+      await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'preference_memory_delete',recordId:current.id,sourceText:String(current.value?.text||''),deletedAt:new Date().toISOString(),confirmed:true}})
+      removed=true
+    })
+    if(removed){
+      if(memoryEditId===item.id){setMemoryDraft('');setMemoryEditId('')}
+      await onRefresh();onNotice('Local OMNI memory deleted.')
+    }
   }
   async function approveAliasAction(){
     if(!aliasDraft)return
@@ -765,8 +799,30 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     {journalDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed journal entry</h3><p>Review the captured activity. No start or end time has been assumed.</p></div></div><div className="compact-row"><div className="row-grow"><b>{journalDraft.title}</b><small>{journalDraft.date} · {journalDraft.category} · {journalDraft.durationMinutes} minutes</small><small>{journalDraft.actual}</small></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveJournalAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setJournalDraft(null)}>Discard</button></div></section>}
     {nutritionDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed nutrition / training log</h3><p>Review this local action. Nothing is written until approval.</p></div></div>{nutritionDraft.kind==='supplement'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.name}</b><small>{nutritionDraft.dose} {nutritionDraft.unit} · 0 kcal · supplement record</small></div></div>:nutritionDraft.kind==='workout'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.exercise}</b><small>{nutritionDraft.trainingType} · {nutritionDraft.sets} sets × {nutritionDraft.reps} reps · {nutritionDraft.weightKg} kg · RPE {nutritionDraft.rpe} · {nutritionDraft.durationMinutes} min</small><small>Muscle groups: {nutritionDraft.muscleGroups.join(', ')||'Not inferred'}</small></div></div>:<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.quantity} {nutritionDraft.unit} · {nutritionDraft.name}</b><small>{nutritionDraft.calories} kcal · {nutritionDraft.protein}g protein · {nutritionDraft.carbs}g carbs · {nutritionDraft.fat}g fat</small><small>Source: {nutritionDraft.sourceText}</small></div></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveNutritionAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setNutritionDraft(null)}>Discard</button></div></section>}{draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
     {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Open Nutrition & Recovery</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
-    <section className="panel"><div className="panel-title"><div><h3>Local OMNI memory</h3><p>Save useful preferences or context on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>setMemoryDraft(clean(memoryInput))}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>Proposed memory</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>Approve and remember</button><button className="secondary-btn" onClick={()=>setMemoryDraft('')}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.slice(0,6).map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
+    <section className="panel"><div className="panel-title"><div><h3>Local OMNI memory</h3><p>Review and manage preferences saved on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>{setMemoryEditId('');setMemoryDraft(clean(memoryInput))}}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>{memoryEditId?'Review memory changes':'Proposed memory'}</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>{memoryEditId?'Save changes':'Approve and remember'}</button><button className="secondary-btn" onClick={()=>{setMemoryDraft('');setMemoryEditId('')}}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="secondary-btn" onClick={()=>void editMemory(item)}>Edit</button><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
     <section className="panel"><div className="panel-title"><div><h3>Approved aliases</h3><p>Local shortcuts OMNI is allowed to use. Remove a mapping any time without changing its saved account or food record.</p></div></div><div style={{display:'grid',gap:8}}>{approvedAliases.map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>"{String(item.value?.alias||'')}" → {String(item.value?.targetName||'')}</b><small>{item.value?.domain==='finance-account'?'Finance account':'Nutrition food'} · Approved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label={'Remove alias '+String(item.value?.alias||'')} title="Remove alias" onClick={()=>void deleteAlias(item)}>×</button></div>)}{!approvedAliases.length&&<p className="muted-note">No approved aliases yet. Say “Remember ‘main account’ as an alias for ‘HDFC Savings’” to prepare one for approval.</p>}</div></section>
+    <section className="panel"><div className="panel-title"><div><h3>OMNI action history</h3><p>Recent local actions and preference changes. This is a read-only audit view; opening a workspace does not repeat an action.</p></div></div><div style={{display:'grid',gap:9}}>{actionHistory.map(item=>{
+      const operation=String(item.value?.operation||'local_action')
+      const labels:Record<string,string>={
+        finance_transaction_create:'Finance transaction saved',
+        finance_budget_create:'Finance budget created',
+        finance_loan_create:'Loan record created',
+        nutrition_training_log:'Nutrition or training log saved',
+        journal_entry_create:'Journal entry created',
+        create_tasks:'Task batch created',
+        preference_alias_create:'Approved alias created',
+        preference_alias_delete:'Approved alias removed',
+        preference_memory_create:'Local memory saved',
+        preference_memory_update:'Local memory edited',
+        preference_memory_delete:'Local memory deleted'
+      }
+      const destination:AppPage|undefined=operation.startsWith('finance_')?'finance':operation==='nutrition_training_log'?'nutrition':operation==='journal_entry_create'?'journal':operation==='create_tasks'?'tasks':undefined
+      const when=item.value?.approvedAt||item.value?.deletedAt||item.createdAt
+      return <div key={item.id} className="compact-row" style={{alignItems:'flex-start'}}>
+        <div className="row-grow"><b>{labels[operation]||operation.replace(/_/g,' ')}</b><small>{new Date(when).toLocaleString()} · {item.value?.confirmed===true?'Confirmed':'Local receipt'}</small>{item.value?.sourceText&&<small>Command: {String(item.value.sourceText).slice(0,180)}</small>}{item.value?.recordId&&<small>Record reference: {String(item.value.recordId)}</small>}</div>
+        {destination&&<button className="secondary-btn" onClick={()=>onNavigate(destination)}>Open {destination==='finance'?'Finance':destination==='nutrition'?'Nutrition':destination==='journal'?'Journal':'Tasks'}</button>}
+      </div>
+    })}{!actionHistory.length&&<p className="muted-note">No OMNI action receipts yet. Approved local actions will appear here.</p>}</div></section>
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>OMNI action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
     {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. OMNI will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
     <section className="panel"><div className="panel-title"><div><h3>Voice settings</h3><p>Speech language and playback preferences are stored locally. Device voice availability varies by browser.</p></div></div><div className="setting-row"><div><b>Voice language</b><small>Used for speech recognition and spoken replies.</small></div><select value={voiceLanguage} onChange={e=>{setVoiceLanguage(e.target.value);void savePreference('voiceLanguage',e.target.value)}}><option value="en-IN">English (India)</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select></div><div className="setting-row"><div><b>Spoken reply speed</b><small>{voiceRate.toFixed(1)}× playback rate</small></div><input type="range" min="0.7" max="1.5" step="0.1" value={voiceRate} onChange={e=>setVoiceRate(Number(e.target.value))} onMouseUp={()=>void savePreference('voiceRate',voiceRate)} onTouchEnd={()=>void savePreference('voiceRate',voiceRate)}/></div><div className="setting-row"><div><b>Device voice</b><small>{availableVoices.length} voices available</small></div><select value={voiceURI} onChange={e=>{setVoiceURI(e.target.value);void savePreference('voiceURI',e.target.value)}}><option value="">Automatic</option>{availableVoices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></div><button className="secondary-btn" onClick={()=>say('Voice settings saved. OMNI is ready.')}><Volume2 size={15}/> Test voice</button></section>
