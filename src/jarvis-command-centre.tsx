@@ -616,8 +616,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
             })
             approvedFoodId=reference.id
           }else approvedFoodId=nutritionDraft.foodId
-          const note='Captured by OMNI from: '+nutritionDraft.sourceText+
-            (nutritionDraft.nutritionSource==='usda-reference'?' · USDA FoodData Central '+(nutritionDraft.referenceId||'FDC 173944')+' · serving '+nutritionDraft.serving:'')
+          const note='Captured by OMNI from: '+nutritionDraft.sourceText
           const recent=await db.records.where('kind').equals('foodEntry').filter(r=>
             r.foodId===approvedFoodId&&r.notes===note&&
             Date.now()-new Date(r.createdAt).getTime()<60000
@@ -629,6 +628,9 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
             calories:nutritionDraft.calories,protein:nutritionDraft.protein,
             carbs:nutritionDraft.carbs,fat:nutritionDraft.fat,
             fiber:nutritionDraft.fiber,sugar:nutritionDraft.sugar,
+            nutritionSource:nutritionDraft.nutritionSource,
+            serving:nutritionDraft.serving,
+            ...(nutritionDraft.referenceId?{referenceId:nutritionDraft.referenceId}:{}),
             notes:note,source:'omni-approved-natural-language'
           })
           recordId=saved.id
