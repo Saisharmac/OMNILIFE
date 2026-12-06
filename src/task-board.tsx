@@ -70,7 +70,7 @@ export default function TaskBoard({ tasks, today = localDateKey(), onEdit, onSta
   const overdue = (task: RecordBase) => !!taskDueDate(task) && taskDueDate(task) < today && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(task.status))
   const priorityClass = (priority: unknown) => String(priority || 'Medium').toLowerCase().replace(/[^a-z]/g, '')
   return (
-    <section className="task-board" aria-label="Task board by status">
+    <div className="task-board-workspace">
       <div className="task-board-date-toolbar">
         <div className="task-board-date-filters" role="group" aria-label="Filter task board by date">
           {DATE_SCOPES.map(scope => (
@@ -82,6 +82,7 @@ export default function TaskBoard({ tasks, today = localDateKey(), onEdit, onSta
           {' · '}{scopedTasks.length} {scopedTasks.length === 1 ? 'task' : 'tasks'}
         </small>
       </div>
+      <section className="task-board" aria-label="Task board by status">
       {TASK_STATUSES.map(status => (
         <div className={'task-lane task-lane-' + status.toLowerCase().replace(' ', '-')} key={status}>
           <header className="task-lane-head">
@@ -119,6 +120,7 @@ export default function TaskBoard({ tasks, today = localDateKey(), onEdit, onSta
           </div>
         </div>
       ))}
-    </section>
+      </section>
+    </div>
   )
 }
