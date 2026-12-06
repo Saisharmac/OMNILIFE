@@ -12,6 +12,8 @@ import { parseJournalIntent, type JournalIntent } from './omni-journal-intent'
 import { resolveFoodCapture } from './omni-food-capture'
 import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance-intent'
 import { executeFinanceAction } from './omni-finance-action'
+import { parseBudgetIntent, type BudgetDraft } from './omni-budget-intent'
+import { executeBudgetAction } from './omni-budget-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
@@ -54,6 +56,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [nutritionDraft,setNutritionDraft]=useState<NutritionDraft|null>(null)
   const [journalDraft,setJournalDraft]=useState<JournalIntent|null>(null)
   const [financeDraft,setFinanceDraft]=useState<FinanceDraft|null>(null)
+  const [budgetDraft,setBudgetDraft]=useState<BudgetDraft|null>(null)
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const voiceSessionRef=useRef(false)
   const speakingRef=useRef(false)
@@ -272,6 +275,22 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response=taken.length?'Today you logged '+taken.length+' dose event(s): '+names.join(', ')+'.':'No supplements are logged today yet.'
       await persistMessage('jarvis',response);say(response);return
     }
+    const budgetCapture=parseBudgetIntent(records,text,today)
+    if(budgetCapture.status==='ready'){
+      setBudgetDraft(budgetCapture.draft)
+      const draft=budgetCapture.draft
+      const when=draft.defaultedMonth?' for the current month ('+draft.month+')':' for '+draft.month
+      const response='I prepared a monthly '+draft.category.toLowerCase()+' budget of ₹'+draft.limit.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+when+'. Review and explicitly confirm before I save it in local Finance.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(budgetCapture.status==='already-exists'){
+      const response='A '+budgetCapture.category+' budget already exists for '+budgetCapture.month+'. I did not create a duplicate. Open Finance to review the existing budget.'
+      onNavigate('finance');await persistMessage('jarvis',response);say(response);return
+    }
+    if(budgetCapture.status==='missing'){
+      const response='I recognized a budget request, but I need: '+budgetCapture.missing.join(', ')+'. Please provide those details; nothing has been saved.'
+      await persistMessage('jarvis',response);say(response);return
+    }
     const financeCapture=parseFinanceIntent(records,text,today)
     if(financeCapture.status==='ready'){
       setFinanceDraft(financeCapture.draft)
@@ -416,6 +435,21 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   async function deleteMemory(item:RecordBase){
     if(!window.confirm('Delete this local OMNI memory?'))return
     await removeRecord(item.id);await onRefresh();onNotice('Local OMNI memory deleted.')
+  }
+  async function approveBudgetAction(){
+    if(!budgetDraft)return
+    const result=await executeBudgetAction(budgetDraft,true)
+    if(!result.ok){
+      onNotice(result.message)
+      if(result.message.includes('already exists')||result.message.includes('already saved'))setBudgetDraft(null)
+      return
+    }
+    const saved=budgetDraft
+    setBudgetDraft(null)
+    await onRefresh()
+    const amount='₹'+saved.limit.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+    const response='Confirmed. I saved a '+saved.category+' monthly budget of '+amount+' for '+saved.month+' in local Finance. This is a tracking limit; it does not move or reserve money.'
+    await persistMessage('jarvis',response);say(response);onNotice(response)
   }
   async function approveFinanceAction(){
     if(!financeDraft)return
@@ -609,6 +643,12 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending my message and the selected context categories above to Gemini for this request.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
+    {budgetDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
+      <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed monthly budget</h3><p>No budget record has been written yet.</p></div></div>
+      <div className="compact-row"><div className="row-grow"><b>{budgetDraft.category} · ₹{budgetDraft.limit.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>Monthly limit · {budgetDraft.month}</small><small>{budgetDraft.defaultedMonth?'Month was not stated; using the current month.':'Month supplied in your command.'}</small><small>Source: {budgetDraft.sourceText}</small></div></div>
+      <p className="muted-note">This sets a tracking limit in OMNILIFE only. It does not move, reserve or spend money.</p>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveBudgetAction()}><ShieldCheck size={15}/> Confirm and save</button><button className="secondary-btn" onClick={()=>setBudgetDraft(null)}>Discard</button></div>
+    </section>}
     {financeDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
       <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed {financeDraft.transactionType.toLowerCase()}</h3><p>No Finance record has been written yet.</p></div></div>
       <div className="compact-row"><div className="row-grow"><b>{financeDraft.title} · ₹{financeDraft.amount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>{financeDraft.transactionType} · {financeDraft.date} · {financeDraft.category}</small><small>{financeDraft.transactionType==='Transfer'?'From: '+financeDraft.accountName+' → To: '+financeDraft.toAccountName:'Account: '+financeDraft.accountName}</small><small>Source: {financeDraft.sourceText}</small></div></div>
