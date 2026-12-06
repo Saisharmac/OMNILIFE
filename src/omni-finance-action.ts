@@ -23,7 +23,8 @@ function registerFinanceTransactionAction():void {
     ],
     execute:async(input,context):Promise<OmniActionResult>=>{
       const transactionType=String(input.transactionType) as 'Income'|'Expense'|'Transfer'
-      const title=String(input.title)\n      const amount=Number(input.amount)
+      const title=String(input.title)
+      const amount=Number(input.amount)
       const amountMinor=Number(input.amountMinor)
       const accountId=String(input.accountId)
       const destinationId=String(input.toAccountId||'')
