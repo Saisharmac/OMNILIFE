@@ -262,7 +262,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response='I prepared a workout log for '+exercise+'. Review the detected sets, reps, load, effort and duration, then approve to save it locally.'
       await persistMessage('jarvis',response);say(response);return
     }
-    if(/^(?:i\s+(?:ate|had|consumed)|ate|had|log|record|add)\s+\d/i.test(text)){
+    if(/^(?:i\s+(?:ate|had|consumed)|ate|had|consumed)\s+|^(?:log|record|add)\s+\d/i.test(text)){
       const result=resolveFoodCapture(records,text)
       if(result.status==='ready'){
         setNutritionDraft({kind:'food',foodId:result.food.id,name:result.food.title,quantity:result.quantity,unit:result.unit,calories:result.macros.calories||0,protein:result.macros.protein||0,carbs:result.macros.carbs||0,fat:result.macros.fat||0,fiber:result.macros.fiber||0,sugar:result.macros.sugar||0,sourceText:result.sourceText})
@@ -270,6 +270,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
         await persistMessage('jarvis',response);say(response);return
       }
       if(result.status==='ambiguous'){const response='I found multiple matches: '+result.matches.join(', ')+'. Please specify which saved food you mean.';await persistMessage('jarvis',response);say(response);return}
+      if(result.status==='quantity-ambiguous'){const response='I found '+result.foodName+' in your saved food catalogue. How many did you eat?';await persistMessage('jarvis',response);say(response);return}
       if(result.status==='serving-ambiguous'){const response='The saved serving for '+result.foodName+' is '+result.serving+'. I cannot safely convert that to pieces. Update the serving basis or specify a matching serving.';await persistMessage('jarvis',response);say(response);return}
       const response='I could not find a matching saved food entry. Add or verify it in Nutrition first; I will not invent calories or macros.';await persistMessage('jarvis',response);say(response);return
     }
