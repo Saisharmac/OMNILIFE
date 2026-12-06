@@ -4,6 +4,7 @@ export type AppPage =
   | 'calendar'
   | 'tasks'
   | 'ideas'
+  | 'notes'
   | 'nutrition'
   | 'journal'
   | 'insights'

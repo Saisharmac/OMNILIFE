@@ -1,3 +1,13 @@
+## 46.0.0 — Notes, reliable recurring schedules and live home time
+- Added a dedicated Notes workspace with searchable standalone notes, a title, long-form content and tags; notes are available from the main navigation, More and Quick Capture.
+- Added a proper note record kind to local IndexedDB validation and version-4 JSON backups. Existing IndexedDB stores are unchanged; no destructive database migration is required.
+- Fixed recurring task generation: recurring tasks and events are populated automatically on app startup and after saving, for the next 90 days. Generation is idempotent and avoids duplicate occurrences.
+- Added explicit weekly weekday selection. A Sunday master task now creates Sunday occurrences; scheduled start/end wall-clock times are preserved on every generated task.
+- Added a Tasks control to refresh the next 90 days and visible recurrence/time details on task cards. Recurring transactions remain manually generated to avoid pre-booking future money movements.
+- Added the live HH:mm:ss clock to the Home date panel while retaining the header clock.
+- Added tests for Sunday recurrence windows, daily windows, scheduled-time rebasing and Notes persistence/backup restore.
+- Updated app version to 46.0.0 and service-worker cache to v61.
+
 ## 45.0.0 — OMNI Anywhere and accessibility
 - Added the global Alt + Shift + O keyboard shortcut to open OMNI from any workspace, with automatic focus on its message box.
 - Added a visible desktop shortcut hint and an in-assistant skip link directly to the command field.

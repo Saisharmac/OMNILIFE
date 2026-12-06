@@ -84,7 +84,7 @@ export function journalHours(entry: PlainRecord): number[] {
 
 export function validateBackupPayload(payload: any, validKinds: Set<string>): void {
   if (!payload || payload.app !== 'OMNILIFE' || !Array.isArray(payload.records)) throw new Error('This is not a valid OMNILIFE backup.')
-  if (payload.schemaVersion != null && (!Number.isInteger(payload.schemaVersion) || payload.schemaVersion < 1 || payload.schemaVersion > 3)) throw new Error('This backup uses an unsupported OMNILIFE data version.')
+  if (payload.schemaVersion != null && (!Number.isInteger(payload.schemaVersion) || payload.schemaVersion < 1 || payload.schemaVersion > 4)) throw new Error('This backup uses an unsupported OMNILIFE data version.')
   const seen = new Set<string>()
   for (const record of payload.records) {
     if (!record || typeof record.id !== 'string' || !record.id || !validKinds.has(record.kind) || typeof record.title !== 'string' || !record.title.trim()) throw new Error('Backup contains an invalid record.')

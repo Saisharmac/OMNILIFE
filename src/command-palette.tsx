@@ -13,6 +13,7 @@ const COMMANDS: PaletteCommand[] = [
   { id: 'finance', title: 'Open Finance', description: 'Accounts, transactions and budgets', terms: 'money expenses income accounts', group: 'Navigate', action: 'navigate', page: 'finance' },
   { id: 'plan', title: 'Open Plan', description: 'Calendar and scheduled work', terms: 'calendar events schedule', group: 'Navigate', action: 'navigate', page: 'calendar' },
   { id: 'tasks', title: 'Open Tasks', description: 'Priorities, due dates and progress', terms: 'todo checklist work', group: 'Navigate', action: 'navigate', page: 'tasks' },
+  { id: 'notes', title: 'Open Notes', description: 'Save and search standalone notes', terms: 'notes memo jot writing reference', group: 'Navigate', action: 'navigate', page: 'notes' },
   { id: 'ideas', title: 'Open Idea Vault', description: 'Capture and develop ideas', terms: 'brainstorm notes concepts', group: 'Navigate', action: 'navigate', page: 'ideas' },
   { id: 'nutrition', title: 'Open Nutrition', description: 'Meals, macros and water log', terms: 'food calories protein hydration', group: 'Navigate', action: 'navigate', page: 'nutrition' },
   { id: 'journal', title: 'Open Hourly Journal', description: 'Planned versus actual time', terms: 'time log journal activity', group: 'Navigate', action: 'navigate', page: 'journal' },
@@ -27,6 +28,7 @@ const COMMANDS: PaletteCommand[] = [
   { id: 'new-task', title: 'Create task', description: 'Add a task to your local task list', terms: 'new add todo reminder action item', group: 'Create', action: 'create', kind: 'task' },
   { id: 'new-expense', title: 'Log expense', description: 'Record an expense (₹)', terms: 'spend payment bill transaction money', group: 'Create', action: 'create', kind: 'transaction' },
   { id: 'new-event', title: 'Add event', description: 'Schedule an event in Plan', terms: 'appointment meeting calendar', group: 'Create', action: 'create', kind: 'event' },
+  { id: 'new-note', title: 'Save a note', description: 'Write a standalone note on this device', terms: 'new note memo write capture thought', group: 'Create', action: 'create', kind: 'note' },
   { id: 'new-idea', title: 'Capture idea', description: 'Save a thought in Idea Vault', terms: 'note brainstorm concept', group: 'Create', action: 'create', kind: 'idea' },
   { id: 'new-food', title: 'Log meal or water', description: 'Add a nutrition diary entry', terms: 'food meal drink hydration', group: 'Create', action: 'create', kind: 'foodEntry' },
   { id: 'new-journal', title: 'Add journal entry', description: 'Record what you worked on', terms: 'time tracking activity actual work', group: 'Create', action: 'create', kind: 'journal' },
@@ -47,7 +49,7 @@ export function searchPaletteRecords(records: RecordBase[], query: string): Reco
   const normalized = query.trim().toLowerCase()
   if (!normalized) return []
   return records.filter(record =>
-    [record.title, record.notes, record.description, record.category, record.date, record.status]
+    [record.title, record.notes, record.description, record.content, record.tags, record.category, record.date, record.status]
       .some(value => String(value ?? '').toLowerCase().includes(normalized))
   ).slice(0, 12)
 }
@@ -59,6 +61,7 @@ export function recordPageForKind(kind: Kind): AppPage {
   if (kind === 'idea') return 'ideas'
   if (kind === 'food' || kind === 'foodEntry') return 'nutrition'
   if (kind === 'journal') return 'journal'
+  if (kind === 'note') return 'notes'
   return 'settings'
 }
 
