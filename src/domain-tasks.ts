@@ -34,6 +34,13 @@ export function taskScheduledDate(task: TaskLike): string {
   return (start.includes('T') ? start.slice(0, 10) : '') || String(task.date || task.end || '').slice(0, 10)
 }
 
+
+/** Anchor recurring generation to the scheduled start day when one is supplied. */
+export function taskRecurrenceAnchorDate(task: TaskLike): string {
+  const start = String(task.start || '')
+  return (start.includes('T') ? start.slice(0, 10) : '') || String(task.date || '').slice(0, 10)
+}
+
 /** Only the explicit Due date field is a deadline. A scheduled start is not overdue by itself. */
 export function taskDueDate(task: TaskLike): string {
   return String(task.date || '').slice(0, 10)
