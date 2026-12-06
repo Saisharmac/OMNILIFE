@@ -76,6 +76,9 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     }
     return [...new Set(conflicts)]
   },[draft,records])
+  const todayMeals=records.filter(r=>r.kind==='foodEntry'&&r.date===today)
+  const todayCalories=todayMeals.reduce((s,r)=>s+Number(r.calories||0),0)
+  const todayProtein=todayMeals.reduce((s,r)=>s+Number(r.protein||0),0)
   const todaySupplements=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-log-')&&r.date===today&&r.value?.completed)
   const supplementDefinitions=records.filter(r=>r.kind==='setting'&&r.title==='supplement-definition'&&r.value?.active!==false)
   const todayTraining=records.filter(r=>r.kind==='setting'&&r.title==='training-session'&&r.date===today)
@@ -93,9 +96,6 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const monthTransactions=records.filter(r=>r.kind==='transaction'&&String(r.date||'').slice(0,7)===today.slice(0,7))
   const monthIncome=monthTransactions.filter(r=>r.transactionType==='Income').reduce((s,r)=>s+Number(r.amount||0),0)
   const monthExpenses=monthTransactions.filter(r=>r.transactionType==='Expense').reduce((s,r)=>s+Number(r.amount||0),0)
-  const todayMeals=records.filter(r=>r.kind==='foodEntry'&&r.date===today)
-  const todayCalories=todayMeals.reduce((s,r)=>s+Number(r.calories||0),0)
-  const todayProtein=todayMeals.reduce((s,r)=>s+Number(r.protein||0),0)
 
   useEffect(()=>{active.current=true;return()=>{active.current=false;voiceSessionRef.current=false;if(restartTimer.current)window.clearTimeout(restartTimer.current);if(sessionTimer.current)window.clearTimeout(sessionTimer.current);recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
   useEffect(()=>{setNotificationPermission(typeof Notification==='undefined'?'unsupported':Notification.permission)},[])
