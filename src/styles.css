@@ -1105,3 +1105,5 @@ button{touch-action:manipulation}
  .task-schedule-row .secondary-btn{width:100%;justify-content:center}
  .task-schedules-heading{align-items:flex-start}
 }
+
+.task-schedule-main>.task-schedule-active{color:#85d5b2}
