@@ -10,7 +10,8 @@ export function localDateKey(date = new Date()): string {
 }
 
 export function taskScheduledDate(task: RecordBase): string {
-  const startDate = String(task.start || '').slice(0, 10)
+  const start = String(task.start || '')
+  const startDate = start.includes('T') ? start.slice(0, 10) : ''
   return startDate || String(task.date || task.end || '').slice(0, 10)
 }
 
