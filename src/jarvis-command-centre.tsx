@@ -95,13 +95,13 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const shownToday=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-checkin-shown'&&r.date===today).length
       if(shownToday>=Number(pref.maxCheckinsPerDay??6))return
       const taskOptions=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12).map(record=>({record,isHabit:false}))
-      const habitOptions=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===\`habit-log-\${h.id}-\${today}\`&&r.value?.completed)).map(h=>({record:{id:h.id,kind:'setting',title:h.value.name||'Habit',value:{habitId:h.id},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()} as RecordBase,isHabit:true}))
+      const habitOptions=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed)).map(h=>({record:{id:h.id,kind:'setting',title:h.value.name||'Habit',value:{habitId:h.id},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()} as RecordBase,isHabit:true}))
       const choices=[...taskOptions,...habitOptions]
       const selected=choices.length?choices[Math.floor(Math.random()*choices.length)]:null
       if(selected){
         const item=selected.record
         setCheckIn(item);setCheckInAnswer('')
-        void notifyCheckIn('JARVIS check-in',\`Did you complete \${item.title}?\`)
+        void notifyCheckIn('JARVIS check-in',`Did you complete ${item.title}?`)
         await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:item.id,isHabit:selected.isHabit,shownAt:new Date().toISOString()}})
       }
       const minutes=Number(pref.minIntervalMinutes??75)+Math.floor(Math.random()*Math.max(1,Number(pref.randomRangeMinutes??75)))
