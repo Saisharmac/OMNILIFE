@@ -1,15 +1,16 @@
 # Changelog
 
+## 23.0.0 — Exercise & training log
+- Added structured resistance, cardio, endurance, mobility, sport and recovery session logging inside Nutrition.
+- Captures exercise/activity, muscle groups, sets, reps, weight, RPE, duration, optional average heart rate, intensity and notes.
+- Added today's workout list and recent training history.
+- Stores sessions as additive local setting records; no IndexedDB schema migration.
+- Updated app version to 23.0.0 and service-worker cache to v29.
+
 ## 22.0.0 — Zero-calorie supplement & micronutrient engine
-- Fixed supplement logging as an independent local record flow: zero calories never block saving or completion.
-- Added quick-add presets for creatine, multivitamin, omega-3, electrolyte mix, magnesium and vitamin D3.
-- Added custom supplement definitions with brand, form, dose, unit, active-ingredient strength, timing and frequency.
-- Added reusable local supplement stacks and one-tap stack logging; existing same-day entries are not duplicated.
-- Added daily completion counts and consecutive-day streaks.
-- Added contextual utilization guidance for timing, food/fat co-factors, hydration, electrolyte use and common nutrient/medicine spacing cautions.
-- Insights are educational prompts based on supplement names, not medical advice or measured absorption.
-- Zero-calorie entries are stored as setting records and are excluded from food calorie totals.
-- No IndexedDB schema migration; updated app version to 22.0.0 and service-worker cache to v28.
+- Added zero-calorie-safe supplement logging, presets, reusable stacks, daily compliance streaks and educational utilization insights.
+- Supplement records stay out of food calorie/macro totals.
+- No schema migration; updated service-worker cache to v28.
 
 ## 21.0.0 — Voice-controlled app navigation
 - Added voice/text navigation across existing OMNILIFE workspaces and quick navigation shortcuts.
