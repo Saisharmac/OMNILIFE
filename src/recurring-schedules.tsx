@@ -21,7 +21,7 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
       <div className="task-schedules-heading">
         <div>
           <div className="panel-title">
-            <div><h3>Recurring schedules</h3><p>Reusable rules that create dated task instances. A schedule is not a completed task.</p></div>
+            <div><h3>Recurring schedules</h3><p>Each rule is attached to its first dated task. That first occurrence is counted once; later generated dates are separate task occurrences.</p></div>
           </div>
         </div>
         <span className="task-schedule-count">{schedules.length} {schedules.length === 1 ? 'schedule' : 'schedules'}</span>
@@ -47,9 +47,9 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
                 <div className="task-schedule-main">
                   <b>{schedule.title}</b>
                   <span>{cadence} · {schedule.priority || 'Medium'} priority</span>
-                  <small>Anchor date: {displayDate(startDate)} · {timeBlock}</small>
+                  <small>First occurrence / anchor: {displayDate(startDate)} · {timeBlock}</small>
                   <small>
-                    {generated.length} dated {generated.length === 1 ? 'instance' : 'instances'} generated
+                    {generated.length} future {generated.length === 1 ? 'instance' : 'instances'} generated
                     {next ? ' · Next: ' + displayDate(taskScheduledDate(next)) : ' · No upcoming unfinished instance'}
                   </small>
                   {cancelled && <small className="task-schedule-cancelled">Cancelled schedule · no new instances will be generated</small>}
