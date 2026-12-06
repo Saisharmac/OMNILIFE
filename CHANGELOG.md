@@ -1,3 +1,11 @@
+## 40.0.0 — OMNI food catalogue capture
+- Added natural-language food logging for explicit quantity statements such as “I ate 2 bananas”.
+- Resolves foods only against the local saved food catalogue and scales stored nutrition values.
+- Refuses to guess when no match exists, multiple matches exist, or serving basis cannot be safely interpreted as a countable serving.
+- Presents a preview and requires approval before writing a foodEntry; preserves the source sentence and adds a local action audit.
+- Adds recent duplicate protection and regression tests. No IndexedDB schema migration.
+- Updated service-worker cache to v47.
+
 ## 39.0.0 — OMNI journal capture
 - Added deterministic natural-language journal capture for common activity statements with explicit minute/hour durations.
 - Captures original sentence, date, category and duration, then presents a review-before-save proposal.
