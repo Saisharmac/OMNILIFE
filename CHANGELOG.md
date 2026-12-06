@@ -1,5 +1,13 @@
 # Changelog
 
+## 14.0.0 — Local memory and daily intelligence
+- Added user-approved local JARVIS memories with review-before-save, local search and explicit deletion.
+- Added “remember that…” and “what do you remember…” voice/text intents.
+- Added a daily briefing for overdue tasks, tasks due today, events and pending habits, with spoken playback and dismiss-for-today.
+- Added an optional per-request Gemini memory-context toggle. Off by default; only up to five saved memory snippets are added when explicitly selected and approved.
+- Preserves local-first storage; no schema migration.
+- Updated application version to 14.0.0 and service-worker cache to v20.
+
 ## 13.0.0 — Approval-gated JARVIS actions
 - Added local task proposals from natural-language commands and structured Gemini responses.
 - Gemini proposals are validated and displayed for review; no task is created until the user explicitly approves.
