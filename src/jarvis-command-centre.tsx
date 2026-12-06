@@ -3,9 +3,11 @@ import { Activity, Bot, Check, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2
 import type { RecordBase } from './db'
 import type { AppPage } from './app-navigation'
 import { addRecord, updateRecord, removeRecord, db } from './db'
+import { calculateRecoverySnapshot } from './domain-physiology'
 
 type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
+type NutritionDraft = { kind:'supplement'; supplementId:string; name:string; dose:number; unit:string } | { kind:'workout'; exercise:string; trainingType:string; muscleGroups:string[]; sets:number; reps:number; weightKg:number; rpe:number; durationMinutes:number }
 type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`
@@ -39,6 +41,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [agentMode,setAgentMode]=useState('General')
   const [memoryInput,setMemoryInput]=useState('')
   const [memoryDraft,setMemoryDraft]=useState('')
+  const [nutritionDraft,setNutritionDraft]=useState<NutritionDraft|null>(null)
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const voiceSessionRef=useRef(false)
   const speakingRef=useRef(false)
@@ -218,6 +221,46 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const text=clean(raw);if(!text)return
     await persistMessage('you',text)
     const lower=text.toLowerCase()
+    if(/^(?:what is|how is|check|tell me).*?(?:recovery|construction|readiness|training stress)/i.test(lower)||/^(?:recovery status|construction status|readiness status)$/i.test(lower)){
+      const sessions=records.filter(r=>r.kind==='setting'&&r.title==='training-session')
+      const foods=records.filter(r=>r.kind==='foodEntry'&&r.date===today)
+      const supplements=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-log-')&&r.date===today&&r.value?.completed)
+      const profile=records.find(r=>r.kind==='setting'&&r.title==='fitness-profile')?.value||{}
+      const wellness=records.filter(r=>r.kind==='setting'&&r.title==='recovery-checkin'&&r.date===today).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0]?.value
+      const snapshot=calculateRecoverySnapshot(sessions as any[],foods as any[],supplements as any[],Number(profile.weight||0),new Date(),wellness)
+      const response=`Your estimated readiness is ${snapshot.readiness} out of 100, with acute training stress ${snapshot.acuteStress} and recovery trend ${snapshot.recoveryProgress} percent. Logged nutrition today: protein ${snapshot.protein} grams, carbohydrates ${snapshot.carbs} grams and water ${snapshot.waterMl} millilitres. ${snapshot.mpsPhase}. These are training-load estimates, not measured biomarkers.`
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(/^(?:what supplements|supplements logged|what have i taken)/i.test(lower)){
+      const taken=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-log-')&&r.date===today&&r.value?.completed)
+      const response=taken.length?'Today you logged '+taken.map(x=>String(x.value?.name||'supplement')).join(', ')+'.':'No supplements are logged today yet.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(/^(?:please\\s+)?(?:log|record)\\s+(?:a\\s+)?(?:workout|exercise|training)\\b/i.test(lower)){
+      const rawDetails=text.replace(/^(?:please\\s+)?(?:log|record)\\s+(?:a\\s+)?(?:workout|exercise|training)\\s*/i,'')
+      const sets=Number(rawDetails.match(/(\\d+)\\s*sets?/i)?.[1]||0),reps=Number(rawDetails.match(/(\\d+)\\s*reps?/i)?.[1]||0),weight=Number(rawDetails.match(/([\\d.]+)\\s*kg/i)?.[1]||0),rpe=Number(rawDetails.match(/rpe\\s*(\\d+)/i)?.[1]||7)
+      const durationMatch=rawDetails.match(/(\\d+)\\s*(?:minutes?|mins?|hours?|hrs?)/i)
+      const durationMinutes=durationMatch?Number(durationMatch[1])*(/hours?|hrs?/i.test(durationMatch[0])?60:1):30
+      let exercise=rawDetails.replace(/\\b\\d+\\s*sets?\\b/ig,'').replace(/\\b\\d+\\s*reps?\\b/ig,'').replace(/\\b[\\d.]+\\s*kg\\b/ig,'').replace(/\\brpe\\s*\\d+\\b/ig,'').replace(/\\b\\d+\\s*(?:minutes?|mins?|hours?|hrs?)\\b/ig,'').replace(/[,;:]/g,' ').trim()
+      exercise=clean(exercise)||'Workout session'
+      const type=/run|walk|cycle|swim|row|elliptical|jog/i.test(exercise)?'Cardio':'Resistance'
+      const groups=/squat|leg press|lunge/i.test(exercise)?['Quads','Glutes']: /bench|push.?up|chest press/i.test(exercise)?['Chest','Triceps']: /deadlift|row|pull.?up/i.test(exercise)?['Back','Posterior chain']:[]
+      setNutritionDraft({kind:'workout',exercise,trainingType:type,muscleGroups:groups,sets,reps,weightKg:weight,rpe:Math.max(1,Math.min(10,rpe)),durationMinutes:Math.max(1,Math.min(1440,durationMinutes))})
+      const response='I prepared a workout log for '+exercise+'. Review the detected sets, reps, load, effort and duration, then approve to save it locally.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(/^(?:please\\s+)?(?:log|record|take)\\s+(?:my\\s+)?(?:supplement\\s+)?/i.test(lower)){
+      const query=lower.replace(/^(?:please\\s+)?(?:log|record|take)\\s+(?:my\\s+)?(?:supplement\\s+)?/i,'').trim()
+      const definitions=records.filter(r=>r.kind==='setting'&&r.title==='supplement-definition'&&r.value?.active!==false)
+      const found=definitions.find(r=>query.includes(String(r.value?.name||'').toLowerCase())||String(r.value?.name||'').toLowerCase().split(/\\s+/).some((w:string)=>w.length>3&&query.includes(w)))
+      if(found){
+        const doseMatch=query.match(/([\\d.]+)\\s*(g|mg|mcg|tablet|capsule|scoop)/i)
+        setNutritionDraft({kind:'supplement',supplementId:found.id,name:String(found.value.name),dose:doseMatch?Number(doseMatch[1]):Number(found.value.dose||1),unit:doseMatch?doseMatch[2]:String(found.value.unit||'serving')})
+        const response='I found '+found.value.name+' in your local supplement library. Review the dose and approve the log; zero calories will not block it.'
+        await persistMessage('jarvis',response);say(response);return
+      }
+      if(query){onNavigate('nutrition');const response='I could not find that supplement in your local library. Open Nutrition, add it under Supplements, then say “log '+query+'”.';await persistMessage('jarvis',response);say(response);return}
+    }
     if(awaitingPlanDetails.current){
       const list=parseTasks(text)
       if(list.length){awaitingPlanDetails.current=false;setDraft(list);setDraftSource('voice planning follow-up');const response='I captured '+list.length+' item(s) for tomorrow. Review the proposed tasks and approve when ready.';await persistMessage('jarvis',response);say(response);return}
@@ -262,7 +305,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       await persistMessage('jarvis',response);say(response);return
     }
     if(/help|what can you do/i.test(lower)){
-      const response='I can open Finance, Tasks, Plan, Nutrition, Journal, Insights and other workspaces by voice. I can prepare tomorrow’s task list, review commitments, and check in on habits. I will ask before changing your records.'
+      const response='I can open Finance, Tasks, Plan, Nutrition, Journal, Insights and other workspaces by voice. I can open workspaces, prepare tomorrow’s plan, log supplements and workouts after your approval, and report estimated recovery/readiness from your local logs.'
       await persistMessage('jarvis',response);say(response);return
     }
     const response='I have captured that in our local conversation. I do not have a safe, verified action for that command yet. Try “plan tomorrow”, “what are my tasks today?”, or “what is scheduled tomorrow?”.'
@@ -307,6 +350,26 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   async function deleteMemory(item:RecordBase){
     if(!window.confirm('Delete this local JARVIS memory?'))return
     await removeRecord(item.id);await onRefresh();onNotice('Local JARVIS memory deleted.')
+  }
+  async function approveNutritionAction(){
+    if(!nutritionDraft)return
+    let recordId=''
+    if(nutritionDraft.kind==='supplement'){
+      const title=`supplement-log-${today}-${nutritionDraft.supplementId}`
+      const existing=records.find(r=>r.kind==='setting'&&r.title===title)
+      if(existing){onNotice('This supplement already has a log entry today.');setNutritionDraft(null);return}
+      const saved=await addRecord({kind:'setting',title,date:today,value:{supplementId:nutritionDraft.supplementId,name:nutritionDraft.name,dose:nutritionDraft.dose,unit:nutritionDraft.unit,completed:true,zeroCalorie:true,calories:0,loggedAt:new Date().toISOString(),source:'jarvis-approved'}})
+      recordId=saved.id
+    }else{
+      const saved=await addRecord({kind:'setting',title:'training-session',date:today,value:{trainingType:nutritionDraft.trainingType,exercise:nutritionDraft.exercise,muscleGroups:nutritionDraft.muscleGroups,sets:nutritionDraft.sets,reps:nutritionDraft.reps,weightKg:nutritionDraft.weightKg,rpe:nutritionDraft.rpe,durationMinutes:nutritionDraft.durationMinutes,intensity:nutritionDraft.rpe>=9?'Very hard':nutritionDraft.rpe>=7?'Hard':'Moderate',loggedAt:new Date().toISOString(),source:'jarvis-approved'}})
+      recordId=saved.id
+    }
+    await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'nutrition_training_log',actionType:nutritionDraft.kind,recordId,approvedAt:new Date().toISOString()}})
+    const name=nutritionDraft.kind==='supplement'?nutritionDraft.name:nutritionDraft.exercise
+    const kind=nutritionDraft.kind
+    setNutritionDraft(null);await onRefresh()
+    const response='Approved. I saved '+name+' to your local '+(kind==='supplement'?'supplement log.':'training log.')
+    await persistMessage('jarvis',response);say(response);onNotice(response)
   }
   async function approvePlan(){
     if(!draft.length||scheduleConflicts.length)return
@@ -393,7 +456,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending my message and the selected context categories above to Gemini for this request.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
-    {draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
+    {nutritionDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed nutrition / training log</h3><p>Review this local action. Nothing is written until approval.</p></div></div>{nutritionDraft.kind==='supplement'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.name}</b><small>{nutritionDraft.dose} {nutritionDraft.unit} · 0 kcal · supplement record</small></div></div>:<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.exercise}</b><small>{nutritionDraft.trainingType} · {nutritionDraft.sets} sets × {nutritionDraft.reps} reps · {nutritionDraft.weightKg} kg · RPE {nutritionDraft.rpe} · {nutritionDraft.durationMinutes} min</small><small>Muscle groups: {nutritionDraft.muscleGroups.join(', ')||'Not inferred'}</small></div></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveNutritionAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setNutritionDraft(null)}>Discard</button></div></section>}{draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
     {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
     <section className="panel"><div className="panel-title"><div><h3>Local JARVIS memory</h3><p>Save useful preferences or context on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>setMemoryDraft(clean(memoryInput))}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>Proposed memory</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>Approve and remember</button><button className="secondary-btn" onClick={()=>setMemoryDraft('')}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.slice(0,6).map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>JARVIS action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
