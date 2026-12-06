@@ -107,7 +107,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   useEffect(()=>{if(checkIn)onNotice(checkIn.value?.planPrompt?'JARVIS is ready to plan tomorrow. Open the JARVIS workspace.':`JARVIS check-in: Did you complete “${checkIn.title}”? Open the JARVIS workspace to respond.`)},[checkIn?.id])
   async function notifyCheckIn(title:string,body:string){
     const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{}
-    if(!pref.notificationsEnabled||typeof Notification==='undefined'||Notification.permission!=='granted')return
+    if(!pref.notificationsEnabled||document.visibilityState==='visible'||typeof Notification==='undefined'||Notification.permission!=='granted')return
     try{
       if('serviceWorker'in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification('OMNILIFE · JARVIS',{body,tag:'omnilife-jarvis-checkin',renotify:false,data:{type:'OPEN_JARVIS',title}})}
       else new Notification(title,{body,tag:'omnilife-jarvis-checkin'})
