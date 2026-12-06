@@ -95,6 +95,24 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
  const [scanResult,setScanResult]=useState<any>(null)
  const [scanError,setScanError]=useState('')
  useEffect(()=>{const p=setting(records,'fitness-profile')?.value;if(p)setProfile((old:any)=>({...old,...p}));const k=setting(records,'nutrition-ai-key')?.value;if(k){setApiKey(String(k.key||''));setModel(String(k.model||'gemini-2.5-flash'))}const r=records.filter(x=>x.kind==='setting'&&x.title==='recovery-checkin'&&x.date===today()).sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];if(r?.value){setSleepHours(String(r.value.sleepHours??8));setSleepQuality(String(r.value.sleepQuality??3));setSoreness(String(r.value.soreness??3));setEnergy(String(r.value.energy??3))}const ht=setting(records,'hydration-target')?.value; if(ht?.ml)setHydrationTarget(String(ht.ml));const hr=setting(records,'nutrition-hydration-reminders')?.value;if(hr){setHydrationReminderEnabled(Boolean(hr.enabled));setHydrationReminderTimes(Array.isArray(hr.times)?hr.times:['10:00','14:00','18:00'])}},[records])
+ useEffect(()=>{
+  if(!hydrationReminderEnabled)return
+  const checkReminder=async()=>{
+   const now=new Date(),time=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`
+   if(!hydrationReminderTimes.includes(time))return
+   const reminderTitle=`nutrition-hydration-reminder-${today()}-${time}`
+   if(records.some(r=>r.kind==='setting'&&r.title===reminderTitle))return
+   await addRecord({kind:'setting',title:reminderTitle,date:today(),value:{time,shownAt:now.toISOString()}})
+   onNotice('Hydration check-in: review your water log and drink according to thirst, activity and conditions.')
+   const prefs=setting(records,'jarvis-preferences')?.value||{}
+   if(document.visibilityState==='hidden'&&prefs.notificationsEnabled&&typeof Notification!=='undefined'&&Notification.permission==='granted'){
+    try{if('serviceWorker'in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification('OMNILIFE · Hydration check-in',{body:'Review your hydration log and drink according to thirst, activity and conditions.',tag:reminderTitle})}}catch{}
+   }
+  }
+  const timer=window.setInterval(()=>void checkReminder(),30000)
+  void checkReminder()
+  return()=>window.clearInterval(timer)
+ },[hydrationReminderEnabled,hydrationReminderTimes.join(','),records,onNotice])
  const supplements=records.filter(r=>r.kind==='setting'&&r.title==='supplement-definition'&&r.value?.active!==false)
  const logs=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-log-')&&r.date===today())
  const measurements=records.filter(r=>r.kind==='setting'&&r.title==='fitness-measurement').sort((a,b)=>String(b.date).localeCompare(String(a.date)))
