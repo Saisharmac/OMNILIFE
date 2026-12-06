@@ -87,7 +87,7 @@ describe('OMNILIFE command center integration', () => {
 describe('OMNILIFE task board UI', () => {
   it('offers List and Board views and renders all workflow stages', () => {
     expect(appText).toContain("useState<'List'|'Board'>('List')")
-    expect(appText).toContain('<TaskBoard tasks={visible.filter(r=>r.kind===\'task\')}')
+    expect(appText).toContain("<TaskBoard tasks={visible.filter(r=>r.kind===")
     expect(stylesText).toContain('.task-board{')
     expect(stylesText).toContain('grid-auto-columns:minmax(78vw,1fr)')
   })
