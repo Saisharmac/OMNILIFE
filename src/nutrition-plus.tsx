@@ -96,7 +96,7 @@ export default function NutritionPlus({records,onRefresh,onNotice}:Props){
 
  const foods=records.filter(r=>r.kind==='foodEntry'&&r.date===today())
  const h=n(profile.height)/100, currentWeight=n(weight||profile.weight), bmi=h>0&&currentWeight>0?currentWeight/(h*h):0
- const recovery=useMemo(()=>calculateRecoverySnapshot(trainingSessions,foods,logs,currentWeight),[trainingSessions,foods,logs,currentWeight])
+ const recovery=useMemo(()=>calculateRecoverySnapshot(trainingSessions,foods,logs as any[],currentWeight),[trainingSessions,foods,logs,currentWeight])
  const bf=bodyFatEstimate(profile,bmi)
  const goal=setting(records,'fitness-goal')?.value
  const currentGoal=goal||null
