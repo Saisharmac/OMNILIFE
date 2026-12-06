@@ -1,12 +1,20 @@
 # Changelog
 
+## 26.0.0 — JARVIS health & training voice workflows
+- Added hands-free/text commands to log a saved supplement and prepare a workout log.
+- Supplement and workout writes are shown as proposals and require explicit approval.
+- Zero-calorie supplement entries are saved as local supplement logs and never filtered by calorie value.
+- Workout voice parser captures exercise, training type, sets, reps, weight, RPE and duration; uncertain muscle groups are left blank.
+- Added voice queries for today's supplement log and modelled recovery/readiness status.
+- Recovery query uses local training, nutrition, supplement and optional recovery check-in records.
+- No Gemini call required for these local commands; no IndexedDB schema migration.
+- Updated app version to 26.0.0 and service-worker cache to v32.
+
 ## 25.0.0 — Recovery journal & seven-day trend
-- Added local daily self-report for sleep duration, sleep quality, soreness and energy.
-- Readiness estimate now incorporates optional user-reported recovery signals.
-- Added a seven-day readiness/stress trend using each day's recorded food, water, supplement and preceding training data.
-- Missing self-reports remain missing; no sensor values or inferred sleep are fabricated.
-- Added unit coverage for self-report weighting.
-- No IndexedDB schema migration; app version 25.0.0 and service-worker cache v31.
+- Added local sleep, sleep-quality, soreness and energy check-ins.
+- Added seven-day readiness/stress trend from daily local logs.
+- Missing values remain unknown; no sensor data is fabricated.
+- No schema migration; updated service-worker cache to v31.
 
 ## 24.0.0 — Destruction vs. Construction recovery model
 - Added transparent training-load heuristics, muscle-group estimates, MPS context window and nutrition/supplement cross-links.
