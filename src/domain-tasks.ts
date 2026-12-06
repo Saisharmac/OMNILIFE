@@ -19,7 +19,7 @@ export type TaskLike = {
 }
 
 const STATUSES: TaskStatus[] = ['Inbox', 'Not started', 'In progress', 'Completed', 'Deferred', 'Cancelled']
-const TERMINAL = new Set<TaskStatus>(['Completed', 'Deferred', 'Cancelled'])
+const NON_ACTIVE = new Set<TaskStatus>(['Completed', 'Deferred', 'Cancelled'])
 
 export function normalizeTaskStatus(status: unknown): TaskStatus {
   return STATUSES.includes(status as TaskStatus) ? status as TaskStatus : 'Not started'
@@ -85,7 +85,7 @@ export function taskDueDate(task: TaskLike): string {
 }
 
 export function isTaskActive(task: TaskLike): boolean {
-  return !TERMINAL.has(normalizeTaskStatus(task.status))
+  return !NON_ACTIVE.has(normalizeTaskStatus(task.status))
 }
 
 export interface TaskSummary {
