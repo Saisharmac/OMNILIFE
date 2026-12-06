@@ -25,6 +25,6 @@ describe('nutrition energy accounting', () => {
     expect(deriveNutritionEnergy({ protein: 0, carbs: 10, fat: 0 })).toMatchObject({ calories: 40 })
   })
   it('rejects negative and non-finite nutrient values from calculation', () => {
-    expect(deriveNutritionEnergy({ protein: -4, carbs: Number.NaN, fat: Number.POSITIVE_INFINITY })).toEqual({ calories: 0, source: 'macro-derived', formula: '4 × protein + 4 × carbohydrates + 9 × fat' })
+    expect(deriveNutritionEnergy({ protein: -4, carbs: Number.NaN, fat: Number.POSITIVE_INFINITY })).toEqual({ calories: null, source: 'unknown' })
   })
 })
