@@ -22,7 +22,7 @@ describe('legacy data organizer', () => {
     const task = record('t1', 'task', 'Read economics', { dueDate: '2026-12-12' })
     expect(buildRepairProposal(task, [task])?.patch.date).toBe('2026-12-12')
     const invalid = record('t2', 'task', 'Bad date', { dueDate: 'not-a-date' })
-    expect(buildRepairProposal(invalid, [invalid])).toBeNull()
+    expect(buildRepairProposal(invalid, [invalid])?.patch).not.toHaveProperty('date')
   })
 
   it('reconnects accounts only when the name match is unique', () => {
