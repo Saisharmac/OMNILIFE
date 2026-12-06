@@ -3,6 +3,7 @@ import { Activity, Bot, Check, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2
 import type { RecordBase } from './db'
 import type { AppPage } from './app-navigation'
 import { addRecord, updateRecord, removeRecord, db } from './db'
+import { deriveNutritionEnergy } from './domain-nutrition'
 import { calculateRecoverySnapshot } from './domain-physiology'
 import { calculateTrainingAnalytics } from './domain-training'
 import { budgetUsageMinor, eventOccursOnDate, summarizeFinance, taskOccursOnDate, toMinor } from './domain'
@@ -669,15 +670,21 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
           ).first()
           if(recent){duplicate=true;return}
           const now=new Date()
+          const definition=await db.records.get(nutritionDraft.supplementId)
+          const nutrition=definition?.value||{}
+          const energy=deriveNutritionEnergy({calories:nutrition.calories,protein:nutrition.protein,carbs:nutrition.carbs,fat:nutrition.fat})
           const title=`supplement-dose-${today}-${nutritionDraft.supplementId}-${now.getTime()}`
           const saved=await addRecord({kind:'setting',title,date:today,value:{
             supplementId:nutritionDraft.supplementId,name:nutritionDraft.name,
             dose:nutritionDraft.dose,unit:nutritionDraft.unit,completed:true,
-            zeroCalorie:true,calories:0,loggedAt:now.toISOString(),
+            calories:energy.calories,energySource:energy.source,
+            protein:nutrition.protein??null,carbs:nutrition.carbs??null,fat:nutrition.fat??null,
+            loggedAt:now.toISOString(),
             timeOfDay:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
             source:'jarvis-approved'
           }})
           recordId=saved.id
+          if(energy.calories!==null)await addRecord({kind:'foodEntry',title:nutritionDraft.name,foodId:nutritionDraft.supplementId,sourceFoodId:nutritionDraft.supplementId,meal:'Supplement',quantity:1,unit:nutritionDraft.unit,date:today,calories:energy.calories,energySource:energy.source,protein:Number(nutrition.protein)||0,carbs:Number(nutrition.carbs)||0,fat:Number(nutrition.fat)||0,foodType:'supplement',supplementId:nutritionDraft.supplementId,nutritionSource:energy.source==='label'?'supplement-label':'macro-derived'})
         }else if(nutritionDraft.kind==='workout'){
           const saved=await addRecord({kind:'setting',title:'training-session',date:today,value:{
             trainingType:nutritionDraft.trainingType,exercise:nutritionDraft.exercise,
