@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isConcreteTask, isRecurringTaskMaster, isRecurringSchedulePaused, isTaskActive, normalizeTaskStatus,
+  isConcreteTask, isRecurringTaskMaster, isRecurringSchedulePaused, isTaskActive, normalizeTaskStatus, resetRecurringTaskProgress,
   summarizeTasks, taskDueDate, taskScheduledDate, taskRecurrenceAnchorDate,
 } from './domain-tasks'
 
@@ -33,6 +33,24 @@ describe('canonical task classification', () => {
     expect(isRecurringSchedulePaused(cancelledSeedActiveRule)).toBe(false)
     expect(isRecurringSchedulePaused(legacyCancelledRule)).toBe(true)
     expect(normalizeTaskStatus(completedSeed.status)).toBe('Completed')
+  })
+
+  it('resets completion, checklist progress and time spent for each new occurrence', () => {
+    const seed = task('weekly seed', {
+      recurrence: 'Weekly', recurrenceState: 'Active', recurrenceDay: 'Sunday',
+      status: 'Completed', actual: 75,
+      checklist: [{ text: 'Prepare report', done: true }, 'Send report'],
+    })
+    const occurrence = resetRecurringTaskProgress(seed)
+    expect(occurrence.status).toBe('Not started')
+    expect(occurrence.actual).toBeUndefined()
+    expect(occurrence.recurrenceState).toBeUndefined()
+    expect(occurrence.recurrenceDay).toBeUndefined()
+    expect(occurrence.checklist).toEqual([
+      { text: 'Prepare report', done: false },
+      { text: 'Send report', done: false },
+    ])
+    expect(seed.checklist).toEqual([{ text: 'Prepare report', done: true }, 'Send report'])
   })
 
   it('does not treat a scheduled start as a deadline', () => {
