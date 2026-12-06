@@ -21,6 +21,7 @@ import { parseAliasIntent, type AliasDraft } from './omni-alias-intent'
 import { executeAliasAction } from './omni-alias-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 import { buildOmniGeminiPrompt, describeOmniCapabilities, parseOmniGeminiResponse, rankOmniCapabilities } from './omni-ai-intelligence'
+import { executeOmniLocalTool, omniLocalToolDeclaration, type OmniLocalSearchCategory } from './omni-ai-tools'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
@@ -58,6 +59,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [includeFinance,setIncludeFinance]=useState(false)
   const [includeNutrition,setIncludeNutrition]=useState(false)
   const [includeConversation,setIncludeConversation]=useState(false)
+  const [allowLocalLookup,setAllowLocalLookup]=useState(false)
   const [agentMode,setAgentMode]=useState('General')
   const [memoryInput,setMemoryInput]=useState('')
   const [memoryDraft,setMemoryDraft]=useState('')
@@ -479,16 +481,40 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       if(includeProductivity)approvedContext.productivity={openTasks:openTasks.length,overdueTasks:overdueCount,tasksDueToday:dueTodayCount,eventsToday:eventTodayCount,pendingHabits:pendingHabitCount}
       if(includeFinance){const month=today.slice(0,7);const tx=records.filter(r=>r.kind==='transaction'&&String(r.date||'').slice(0,7)===month);approvedContext.financeAggregate={month,income:tx.filter(r=>r.transactionType==='Income').reduce((s,r)=>s+Number(r.amount||0),0),expenses:tx.filter(r=>r.transactionType==='Expense').reduce((s,r)=>s+Number(r.amount||0),0),currency:'INR'}}
       if(includeNutrition){const meals=records.filter(r=>r.kind==='foodEntry'&&r.date===today);approvedContext.nutritionAggregate={date:today,loggedMeals:meals.length,calories:meals.reduce((s,r)=>s+Number(r.calories||0),0),proteinGrams:meals.reduce((s,r)=>s+Number(r.protein||0),0),carbsGrams:meals.reduce((s,r)=>s+Number(r.carbs||0),0),fatGrams:meals.reduce((s,r)=>s+Number(r.fat||0),0)}}
-      const prompt=buildOmniGeminiPrompt({today,specialist:agentMode,context:approvedContext,userMessage:text,recentConversation:includeConversation?messages.slice(-8):undefined})
-      const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.35,maxOutputTokens:900,responseMimeType:'application/json'}})})
-      const payload=await response.json()
-      if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
-      const raw=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
-      if(!raw)throw new Error('Gemini returned an empty response.')
+      const approvedLookupCategories:OmniLocalSearchCategory[]=[...(includeProductivity?['productivity' as const]:[]),...(includeFinance?['finance' as const]:[]),...(includeNutrition?['nutrition' as const]:[]),...(includeMemory?['memories' as const]:[])]
+      const localLookupEnabled=allowLocalLookup&&approvedLookupCategories.length>0
+      const prompt=buildOmniGeminiPrompt({today,specialist:agentMode,context:approvedContext,userMessage:text,recentConversation:includeConversation?messages.slice(-8):undefined})+(localLookupEnabled?'\\n\\nREAD-ONLY TOOL PERMISSION: You may call search_local_records only for these user-approved categories: '+approvedLookupCategories.join(', ')+'. The tool returns up to five redacted local summaries. Use results as evidence, cite the category in plain language, and never claim to have changed any record.':'\\n\\nNo local record search tool is available for this request. Do not claim to have searched local records.')
+      const apiUrl='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key)
+      const contents:any[]=[{role:'user',parts:[{text:prompt}]}]
+      const requestGemini=async(withTools:boolean)=>{
+        const response=await fetch(apiUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents,...(withTools?{tools:[omniLocalToolDeclaration(approvedLookupCategories)]}:{}),generationConfig:{temperature:0.3,maxOutputTokens:1400}})})
+        const payload=await response.json()
+        if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
+        return payload
+      }
+      let payload=await requestGemini(localLookupEnabled)
+      let raw=''
+      let usedLocalLookup=false
+      for(let turn=0;turn<3;turn++){
+        const modelContent=payload.candidates?.[0]?.content
+        const parts=Array.isArray(modelContent?.parts)?modelContent.parts:[]
+        const calls=parts.filter((part:any)=>part?.functionCall?.name)
+        if(!calls.length){raw=parts.map((part:any)=>part.text||'').join('\\n').trim();break}
+        if(!localLookupEnabled)throw new Error('Gemini requested local access, but no local lookup permission was granted. Nothing was shared.')
+        contents.push(modelContent)
+        const functionResponses=calls.map((part:any,index:number)=>{
+          const call=part.functionCall
+          const result=turn<2&&index<4?executeOmniLocalTool(String(call.name||''),call.args,records,approvedLookupCategories):{ok:false,error:'The read-only lookup limit for this request has been reached.'}
+          if(result.ok)usedLocalLookup=true
+          return {functionResponse:{name:String(call.name||''),response:result}}
+        })
+        contents.push({role:'user',parts:functionResponses})
+        payload=await requestGemini(turn<1)
+      }
+      if(!raw)throw new Error('Gemini did not return a final text response after the allowed local lookups.')
       const parsed=parseOmniGeminiResponse(raw)
-      const answer=parsed.reply
-      const proposed=parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\d{4}-\d{2}-\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium',time:/^\d{2}:\d{2}$/.test(String(item?.time||''))?String(item.time):undefined,durationMinutes:Number.isFinite(Number(item?.durationMinutes))?Math.min(480,Math.max(15,Number(item.durationMinutes))):undefined})).filter((item:DraftTask)=>item.title.length>1).slice(0,12)
-      if(proposed.length){setDraft(proposed);setDraftSource('Gemini proposal');}
+      const answer=parsed.reply+(usedLocalLookup?' I used only the local categories you approved for this request.':'')
+      const proposed=parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium',time:/^\\d{2}:\\d{2}$/.test(String(item?.time||''))?String(item.time):undefined,durationMinutes:Number.isFinite(Number(item?.durationMinutes))?Math.min(480,Math.max(15,Number(item.durationMinutes))):undefined})).filter((item:DraftTask)=>item.title.length>1).slice(0,12)
       await persistMessage('jarvis',proposed.length?answer+' I prepared a task proposal below. Nothing will be saved until you approve it.':answer);say(answer)
     }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
     finally{setAiBusy(false);setAiConsent(false)}
@@ -794,6 +820,8 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeProductivity} onChange={e=>{setIncludeProductivity(e.target.checked);setAiConsent(false)}}/>Include productivity counts: open/overdue tasks, today's tasks, events and pending habits. No task titles or notes.</label>
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeFinance} onChange={e=>{setIncludeFinance(e.target.checked);setAiConsent(false)}}/>Include current-month aggregate income and expenses only. No account names or transaction details.</label>
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeNutrition} onChange={e=>{setIncludeNutrition(e.target.checked);setAiConsent(false)}}/>Include today's logged meal totals: calories and macros only.</label>
+      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={allowLocalLookup} onChange={e=>{setAllowLocalLookup(e.target.checked);setAiConsent(false)}}/>Allow OMNI to search matching local records for this Gemini request. It can read only categories selected above, and only when I also approve sending this request.</label>
+      {allowLocalLookup&&<p className="muted-note">Read-only agent tools: {approvedLookupCategories.length?approvedLookupCategories.join(', '):'Choose at least one approved category above'}. Up to five redacted results per lookup. No account IDs, private notes, API keys, settings, writes or payments are available to the model.</p>}
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:8,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={includeConversation} onChange={e=>{setIncludeConversation(e.target.checked);setAiConsent(false)}}/>Include the last eight OMNI conversation messages. These may contain personal details.</label>
       {includeConversation&&<p className="muted-note">Preview: up to {Math.min(8,messages.length)} recent messages will accompany your request. Conversation history stays local unless you approve this option for Gemini.</p>}
       {includeProductivity&&<p className="muted-note">Preview: {openTasks.length} open tasks · {overdueCount} overdue · {dueTodayCount} due today · {eventTodayCount} events · {pendingHabitCount} pending habits.</p>}
