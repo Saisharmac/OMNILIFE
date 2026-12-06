@@ -1,0 +1,10 @@
+import {describe,expect,it} from 'vitest'
+import {resolveFoodCapture} from './omni-food-capture'
+import type {RecordBase} from './db'
+const food=(title:string,serving:string):RecordBase=>({id:title,kind:'food',title,serving,calories:105,protein:1.3,carbs:27,fat:.4,createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'})
+describe('OMNI food capture',()=>{
+ it('scales saved banana nutrition values',()=>{const r=resolveFoodCapture([food('Banana','1 medium banana')],'I ate 2 bananas');expect(r.status).toBe('ready');if(r.status==='ready')expect(r.macros).toMatchObject({calories:210,protein:2.6,carbs:54,fat:.8})})
+ it('refuses uncertain gram-based serving conversion',()=>expect(resolveFoodCapture([food('Banana','100 g')],'I ate 2 bananas')).toMatchObject({status:'serving-ambiguous'}))
+ it('flags ambiguous catalogue matches',()=>expect(resolveFoodCapture([food('Banana','1 piece'),food('Banana large','1 piece')],'I ate 2 bananas')).toMatchObject({status:'ambiguous'}))
+ it('does not fabricate a missing food',()=>expect(resolveFoodCapture([],'I ate 2 bananas')).toEqual({status:'not-found'}))
+})
