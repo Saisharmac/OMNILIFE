@@ -19,7 +19,7 @@ function registerFinanceTransactionAction():void {
       {key:'accountName',label:'Source account name',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'The source account name is required for review.'},
       {key:'toAccountName',label:'Destination account name',validate:value=>value===undefined||typeof value==='string'?null:'The destination account name is invalid.'},
       {key:'category',label:'Category',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a category.'},
-      {key:'date',label:'Date',required:true,validate:value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?null:'Use a valid local date.'},
+      {key:'date',label:'Date',required:true,validate:value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return 'Use a valid local date.';const d=new Date(value+'T12:00:00');return !Number.isNaN(d.getTime())&&`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`===value?null:'Use a valid local date.'}},
       {key:'sourceText',label:'Original command',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'The original command is required for the audit.'}
     ],
     execute:async(input,context):Promise<OmniActionResult>=>{
