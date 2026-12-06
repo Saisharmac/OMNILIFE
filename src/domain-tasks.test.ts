@@ -51,11 +51,12 @@ describe('task summary accounting', () => {
       task('deferred', { status: 'Deferred', date: '2026-12-04' }),
       task('cancelled', { status: 'Cancelled', date: '2026-12-03' }),
       task('today instance', { status: 'Not started', date: '2026-12-12', start: '2026-12-06T11:00', recurrenceSource: 'weekly-rule' }),
+      task('future instance', { status: 'Not started', date: '2026-12-19', start: '2026-12-19T11:00', recurrenceSource: 'weekly-rule' }),
     ]
     expect(summarizeTasks(rows, '2026-12-06')).toEqual({
       completed: 2,
-      open: 3,
-      active: 2,
+      open: 4,
+      active: 3,
       deferred: 1,
       cancelled: 1,
       total: 5,
@@ -63,6 +64,9 @@ describe('task summary accounting', () => {
       overdue: 1,
       scheduledToday: 1,
       recurringSchedules: 1,
+      upcoming: 1,
+      progressDenominator: 5,
+      progressCompleted: 2,
     })
   })
 
@@ -77,7 +81,7 @@ describe('task summary accounting', () => {
   it('returns zero-safe values for an empty task list', () => {
     expect(summarizeTasks([], '2026-12-06')).toEqual({
       completed: 0, open: 0, active: 0, deferred: 0, cancelled: 0,
-      total: 0, percent: 0, overdue: 0, scheduledToday: 0, recurringSchedules: 0,
+      total: 0, percent: 0, overdue: 0, scheduledToday: 0, recurringSchedules: 0, upcoming: 0, progressDenominator: 0, progressCompleted: 0,
     })
   })
 })
