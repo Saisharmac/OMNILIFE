@@ -1,18 +1,20 @@
 # Changelog
 
+## 21.0.0 — Voice-controlled app navigation
+- JARVIS can navigate to Home, Finance, Calendar/Plan, Tasks, Ideas, Nutrition, Journal, Insights, Settings, More, Habits, Templates, Inbox, Weekly Review and JARVIS by voice/text.
+- Added quick navigation shortcuts in the JARVIS Command Centre.
+- Navigation is read-only app control and does not require data-mutation approval.
+- No IndexedDB schema migration; updated app version to 21.0.0 and service-worker cache to v27.
+
 ## 20.0.0 — Time-block planning and conflict detection
-- Added natural-language time and duration extraction for tomorrow's task proposals.
-- Gemini structured task proposals may include optional 24-hour time and duration.
-- Added editable date, time and duration controls to each proposed task.
-- Added overlap detection against other proposed blocks and existing scheduled tasks.
-- Approval is disabled until schedule conflicts are resolved.
-- Approved task records now retain optional time and duration fields.
-- No IndexedDB schema migration; fields are additive on existing task records.
-- Updated app version to 20.0.0 and service-worker cache to v26.
+- Added natural-language time and duration extraction, editable schedule proposals and overlap detection.
+- Approval is blocked until schedule conflicts are resolved.
+- Approved tasks retain optional time and duration fields.
+- No schema migration; updated service-worker cache to v26.
 
 ## 19.0.0 — Accountability control centre
 - Added configurable random check-in cadence, daily task/habit cap, pause/resume and random selection across eligible tasks and habits.
-- No schema migration; updated service-worker cache to v25.
+- Updated service-worker cache to v25.
 
 ## 18.0.0 — Hands-free JARVIS voice sessions
 - Added bounded five-minute voice sessions and two-step spoken tomorrow planning.
