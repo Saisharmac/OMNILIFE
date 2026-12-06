@@ -1,16 +1,23 @@
 # Changelog
 
+## 30.0.0 — Unified JARVIS Life & Recovery briefing
+- Expanded the daily JARVIS briefing to combine productivity, nutrition, hydration, supplement compliance, training history and modelled recovery/readiness.
+- Added voice command “daily briefing” / “brief me” to speak the integrated summary.
+- Added direct navigation from the briefing to Nutrition & Recovery.
+- Added timestamped supplement dose events, including repeated doses per day, dose amount/unit and local time-of-day.
+- Updated supplement compliance, streaks, stack logging and recovery cross-links to recognize both legacy daily logs and new dose events.
+- Added duplicate-tap protection for rapid repeat logging; no automatic dose recommendations.
+- No IndexedDB schema migration; legacy supplement logs remain readable.
+- Updated app version to 30.0.0 and service-worker cache to v36.
+
 ## 29.0.0 — Training analytics & progression intelligence
-- Added 28-day training analytics: session count, training days, resistance volume and muscle-group exposure.
-- Added consecutive seven-day resistance-volume comparison and contextual workload trend note.
-- Added exercise-specific best logged load, recent load and session count.
-- Added deterministic unit tests for volume calculations, week comparisons and insufficient-history handling.
-- Analytics are descriptive summaries of logged data, not injury-risk predictions.
-- No IndexedDB schema migration; app version 29.0.0 and service-worker cache v35.
+- Added 28-day session count, training days, resistance volume, muscle-group exposure and seven-day volume comparison.
+- Added exercise-specific progression summaries and deterministic tests.
+- Analytics are descriptive, not injury predictions.
+- No schema migration; updated service-worker cache to v35.
 
 ## 28.0.0 — Workout templates & progression assistant
-- Added built-in Full Body, Upper Body, Lower Body, Zone 2 and Mobility templates.
-- Added custom templates, review/edit before logging, transactional multi-exercise writes and audit.
+- Added built-in and custom workout templates with review-before-log, transactional multi-exercise sessions and audit receipts.
 - Added advisory progression hints without automatic load changes.
 - No schema migration; updated service-worker cache to v34.
 
