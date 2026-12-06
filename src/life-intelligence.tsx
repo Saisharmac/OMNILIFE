@@ -31,19 +31,20 @@ export default function LifeIntelligence({records,onNotice,onRefresh}:Props){
   const journal=records.filter(r=>r.kind==='journal'&&r.date===day)
   const measurements=records.filter(r=>r.kind==='setting'&&r.title==='fitness-measurement').sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   const goal=localSetting(records,'fitness-goal')?.value
+  const nutritionTargets=localSetting(records,'nutrition-targets')?.value||{}
   const reflections=records.filter(r=>r.kind==='setting'&&String(r.title||'').startsWith('daily-life-reflection-')).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
   const income=tx.filter(r=>r.transactionType==='Income'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
   const expense=tx.filter(r=>r.transactionType==='Expense'&&String(r.date||'').slice(0,7)===month).reduce((s,r)=>s+n(r.amount),0)
-  return{day,month,netWorth:finance.netWorthMinor/100,cash:finance.cashMinor/100,investmentValue:finance.investmentsMinor/100,liabilities:finance.liabilitiesMinor/100,income,expense,savingsRate:finance.savingsRate,taskTotal:tasks.length,openTasks:open.length,overdue:overdue.length,due:due.length,completed:tasks.filter(r=>r.status==='Completed').length,meals:meals.length,...nutrition,journalEntries:journal.length,latestWeight:measurements[0]?.value?.weight??null,goal:goal?.type?String(goal.type)+' · target '+String(goal.targetWeight||'')+' kg':'Not set',reflectionCount:reflections.length}
+  return{day,month,netWorth:finance.netWorthMinor/100,cash:finance.cashMinor/100,investmentValue:finance.investmentsMinor/100,liabilities:finance.liabilitiesMinor/100,income,expense,savingsRate:finance.savingsRate,taskTotal:tasks.length,openTasks:open.length,overdue:overdue.length,due:due.length,completed:tasks.filter(r=>r.status==='Completed').length,meals:meals.length,...nutrition,proteinTarget:Number(nutritionTargets.protein)>0?Number(nutritionTargets.protein):null,journalEntries:journal.length,latestWeight:measurements[0]?.value?.weight??null,goal:goal?.type?String(goal.type)+' · target '+String(goal.targetWeight||'')+' kg':'Not set',reflectionCount:reflections.length}
  },[records])
  const observations=useMemo(()=>{
   const items:string[]=[]
   if(summary.overdue>0)items.push(summary.overdue+' overdue task(s) need triage. Consider choosing one essential task and rescheduling the rest.')
-  if(summary.due>5)items.push(summary.due+' tasks are scheduled for today; check whether the workload is realistic.')
+  if(summary.due>0)items.push(summary.due+' task(s) have a deadline today; check capacity before adding more work.')
   if(summary.meals===0)items.push('No meals are logged today. Nutrition insights will be more useful when food entries are recorded.')
-  if(summary.meals>0&&summary.protein<50)items.push('Recorded protein so far is '+Math.round(summary.protein)+' g. Compare it with your own daily target; the day may be incomplete.')
+  if(summary.meals>0&&summary.proteinTarget&&summary.protein<summary.proteinTarget)items.push('Recorded protein is '+Math.round(summary.protein)+' g against your configured '+summary.proteinTarget+' g target so far. The day may be incomplete; treat this as a progress check, not a diagnosis.')
   if(summary.income>0&&summary.expense>summary.income)items.push('Current-month recorded expenses exceed recorded income. Review categories and confirm that all income entries are present.')
-  if(summary.openTasks>0&&summary.taskTotal>0&&summary.completed/summary.taskTotal<0.35)items.push('Less than 35% of recorded tasks are completed. Reduce active work in progress or split large tasks.')
+  if(summary.openTasks>0)items.push(summary.openTasks+' task obligation(s) remain open. Consider closing, deferring or breaking down work before adding more.')
   if(summary.journalEntries===0)items.push('No time-journal entries are recorded today, so time-allocation insights are limited.')
   if(!items.length)items.push('Your current records do not show a clear warning. Keep logging consistently to build more useful trends.')
   return items
