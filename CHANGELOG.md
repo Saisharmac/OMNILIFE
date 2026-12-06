@@ -1,12 +1,17 @@
 # Changelog
 
+## 28.0.0 — Workout templates & progression assistant
+- Added built-in Full Body, Upper Body, Lower Body, Zone 2 and Mobility templates.
+- Added local custom templates from the current exercise entry.
+- Added review/edit screen before a template is logged as a multi-exercise workout.
+- Workout entries share a workout ID and receive a local audit record.
+- Added exercise-specific progression context from the most recent logged session; suggestions are advisory and never auto-increase load.
+- No IndexedDB schema migration; app version 28.0.0 and service-worker cache v34.
+
 ## 27.0.0 — Hydration & co-factor planner
-- Added local hydration tracker with quick-add water logging, adjustable daily target and progress visualization.
-- Water entries are zero-calorie foodEntry records and contribute to hydration estimates without adding calories.
-- Added configurable hydration reminder times with once-per-slot deduplication and pause/enable control.
-- Reminders run while the app is open; if hidden, optional browser notifications are used only when the existing JARVIS notification permission and preference are enabled.
-- Added contextual creatine hydration, electrolyte, fat-soluble nutrient and medication-spacing reminders.
-- No schema migration; app version 27.0.0 and service-worker cache v33.
+- Added local hydration tracker, configurable target, water quick-add and opt-in app-open reminder times.
+- Added contextual supplement co-factor guidance.
+- No schema migration; updated service-worker cache to v33.
 
 ## 26.0.0 — JARVIS health & training voice workflows
 - Added approval-gated voice/text supplement and workout logging.
@@ -59,7 +64,7 @@
 - No server push or closed-app guarantee; updated service-worker cache to v23.
 
 ## 16.0.0 — Context-aware JARVIS specialists
-- Added specialist modes and explicitly approved aggregate context for productivity, finance, nutrition and local memory.
+- Added specialist modes and explicitly approved aggregate context for productivity, finance, nutrition and local memories.
 - Context off by default; previews and consent reset on payload changes.
 - Updated service-worker cache to v22.
 
