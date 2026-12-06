@@ -134,12 +134,12 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const title=clean(text.replace(/^(add|create) task\s*/i,'').replace(/^(for )?(today|tomorrow)\s*/i,''))
       if(title){setDraft([{title,date:/\btoday\b/i.test(text)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}]);setDraftSource('local command');const response='I prepared a task proposal. Review it and approve before I save it.';await persistMessage('jarvis',response);say(response);return}
     }
-    if(/^remember( that)?\\s+/i.test(text)){
-      const memory=clean(text.replace(/^remember( that)?\\s+/i,''))
+    if(/^remember( that)?\s+/i.test(text)){
+      const memory=clean(text.replace(/^remember( that)?\s+/i,''))
       if(memory){setMemoryDraft(memory);const response='I can save that as a local JARVIS memory. Review it and approve below; it will stay on this device.';await persistMessage('jarvis',response);say(response);return}
     }
     if(/what do you remember|search (my )?memory|find (my )?memory/i.test(lower)){
-      const terms=lower.replace(/what do you remember( about)?|search (my )?memory|find (my )?memory/ig,'').trim().split(/\\s+/).filter(x=>x.length>2)
+      const terms=lower.replace(/what do you remember( about)?|search (my )?memory|find (my )?memory/ig,'').trim().split(/\s+/).filter(x=>x.length>2)
       const matches=memoryItems.filter(m=>!terms.length||terms.some(t=>String(m.value?.text||'').toLowerCase().includes(t)))
       const response=matches.length?`I found ${matches.length} local memory item(s): ${matches.slice(0,5).map(m=>String(m.value?.text||'')).join('; ')}.`:'I could not find a matching saved memory.'
       await persistMessage('jarvis',response);say(response);return
