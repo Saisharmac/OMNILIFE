@@ -2,6 +2,7 @@
 import { monthOf, type PlainRecord } from './domain-finance'
 
 export function taskOccursOnDate(task: PlainRecord, date: string): boolean {
+  if (task.archived === true) return false
   const startDate = String(task.start || '').slice(0, 10)
   const endDate = String(task.end || '').slice(0, 10) || startDate
   if (startDate && date >= startDate && date <= endDate) return true
@@ -9,6 +10,7 @@ export function taskOccursOnDate(task: PlainRecord, date: string): boolean {
 }
 
 export function taskOccursInMonth(task: PlainRecord, month: string): boolean {
+  if (task.archived === true) return false
   const startDate = String(task.start || '').slice(0, 10)
   const endDate = String(task.end || '').slice(0, 10) || startDate
   const parts = month.split('-').map(Number)
