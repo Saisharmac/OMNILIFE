@@ -71,7 +71,7 @@ export default function DailyReviewPanel({ date, onDateChange, tasks, events, va
     setError('')
   }, [date, value])
 
-  const allocationRows = tasks.filter(task => task.planAllocation === true || task.allocationType === 'daily')
+  const allocationRows = tasks.filter(task => (task.planAllocation === true || task.allocationType === 'daily') && task.archived !== true && String(task.allocationDate || task.start || task.date || '').slice(0, 10) === date)
   const allocatedMasterIds = new Set(allocationRows.map(task => String(task.planGroupId || task.masterTaskId || '')).filter(Boolean))
   const dayTasks = tasks.filter(task => {
     if (task.archived === true) return false
