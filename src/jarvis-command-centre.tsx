@@ -42,10 +42,6 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const hour=new Date().getHours()
       const start=Number(pref.windowStart??9),end=Number(pref.windowEnd??21)
       if(hour<start||hour>=end)return
-      const key='jarvis-next-checkin'
-      const saved=records.find(r=>r.kind==='setting'&&r.title===key)
-      const due=Math.max(Number(saved?.value?.at||0),nextCheckAt.current)
-      if(due&&Date.now()<due)return
       const snooze=records.find(r=>r.kind==='setting'&&r.title==='jarvis-checkin-snooze')?.value?.until
       if(snooze&&Date.now()<new Date(snooze).getTime())return
       const planPromptKey=`jarvis-plan-prompt-${tomorrow()}`
@@ -55,6 +51,10 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
         await addRecord({kind:'setting',title:planPromptKey,date:today,value:{shownAt:now}})
         return
       }
+      const key='jarvis-next-checkin'
+      const saved=records.find(r=>r.kind==='setting'&&r.title===key)
+      const due=Math.max(Number(saved?.value?.at||0),nextCheckAt.current)
+      if(due&&Date.now()<due)return
       const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
       const dayHabits=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed))
       const pick=candidates[0]||null
@@ -149,7 +149,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.45,maxOutputTokens:700}})})
       const payload=await response.json()
       if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
-      const answer=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\\n').trim()
+      const answer=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
       if(!answer)throw new Error('Gemini returned an empty response.')
       await persistMessage('jarvis',answer);say(answer)
     }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
