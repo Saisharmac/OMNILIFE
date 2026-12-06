@@ -258,7 +258,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   return <div>
     <section style={localStyle}>
       <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
-        <div><div className="eyebrow cyan">V11 · PERSONAL INTELLIGENCE</div><h2 style={{margin:'5px 0'}}>JARVIS <span style={{color:'#38bdf8'}}>ONLINE</span></h2><p className="muted-note" style={{margin:0}}>Voice-first command centre · local records · approval before changes</p></div>
+        <div><div className="eyebrow cyan">OMNILIFE JARVIS · PERSONAL INTELLIGENCE</div><h2 style={{margin:'5px 0'}}>JARVIS <span style={{color:'#38bdf8'}}>ONLINE</span></h2><p className="muted-note" style={{margin:0}}>Voice-first command centre · local records · approval before changes</p></div>
         <div style={{display:'flex',gap:8,alignItems:'center'}}><span className="status"><span/>LOCAL</span><Bot size={30} color="#38bdf8"/></div>
       </div>
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:16}}>
