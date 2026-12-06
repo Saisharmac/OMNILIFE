@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { RecordBase } from './db'
-import { groupTasksByStatus, normalizeTaskStatus, TASK_STATUSES } from './task-board'
+import { groupTasksByStatus, localDateKey, normalizeTaskStatus, TASK_STATUSES } from './task-board'
 
 const task = (id: string, status?: string): RecordBase => ({
   id, kind: 'task', title: id, status,
@@ -26,6 +26,9 @@ describe('task board grouping', () => {
     const snapshot = structuredClone(rows)
     groupTasksByStatus(rows)
     expect(rows).toEqual(snapshot)
+  })
+  it('formats local calendar dates without relying on locale parsing', () => {
+    expect(localDateKey(new Date(2026, 11, 6, 8, 0))).toBe('2026-12-06')
   })
   it('routes only supported task statuses', () => {
     expect(normalizeTaskStatus('Completed')).toBe('Completed')

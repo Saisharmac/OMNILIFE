@@ -3,6 +3,10 @@ import type { RecordBase } from './db'
 export const TASK_STATUSES = ['Inbox', 'Not started', 'In progress', 'Completed', 'Deferred', 'Cancelled'] as const
 export type TaskStatus = typeof TASK_STATUSES[number]
 
+export function localDateKey(date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 export function normalizeTaskStatus(status: unknown): TaskStatus {
   return TASK_STATUSES.includes(status as TaskStatus) ? status as TaskStatus : 'Not started'
 }
@@ -21,7 +25,7 @@ interface Props {
 
 export default function TaskBoard({ tasks, onEdit, onStatusChange }: Props) {
   const grouped = groupTasksByStatus(tasks)
-  const overdue = (task: RecordBase) => !!task.date && task.date < new Date().toLocaleDateString('en-CA') && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(task.status))
+  const overdue = (task: RecordBase) => !!task.date && task.date < localDateKey() && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(task.status))
   const priorityClass = (priority: unknown) => String(priority || 'Medium').toLowerCase().replace(/[^a-z]/g, '')
   return (
     <section className="task-board" aria-label="Task board by status">
