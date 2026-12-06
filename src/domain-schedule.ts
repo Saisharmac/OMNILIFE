@@ -6,7 +6,7 @@ type Block = { title:string; date:string; start:number; end:number; draft:boolea
 
 function clockMinutes(value:string):number|null {
   if(value==='24:00')return 1440
-  const match=value.match(/^(\\d{1,2}):(\\d{2})$/)
+  const match=value.match(/^(\d{1,2}):(\d{2})$/)
   if(!match)return null
   const hour=Number(match[1]),minute=Number(match[2])
   if(hour<0||hour>23||minute<0||minute>59)return null
@@ -26,7 +26,7 @@ function blockForRecord(record:ScheduledRecord,date:string):Block|null {
       if(endTime){const a=clockMinutes(startTime),b=clockMinutes(endTime);if(a!==null&&b!==null&&b>a)duration=b-a}
     }else{
       startTime=String(record.time||'')
-      if(end.match(/^\\d{1,2}:\\d{2}$/))endTime=end
+      if(end.match(/^\d{1,2}:\d{2}$/))endTime=end
     }
   }else if(record.kind==='event'){
     if(!eventOccursOnDate(record as any,date)||record.allDay==='Yes')return null
