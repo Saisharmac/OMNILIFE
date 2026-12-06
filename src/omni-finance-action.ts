@@ -72,7 +72,7 @@ function registerFinanceTransactionAction():void {
           }})
           auditId=audit.id
         })
-        if(duplicateId)return {ok:false,message:'This same finance command was already saved in the last five minutes. No duplicate was created.',recordIds:[duplicateId]}
+        if(duplicateId)return {ok:false,message:'This same finance command was already saved in the last five minutes. No duplicate was created.'}
         const savedRecord=await db.records.get(recordId)
         const auditRecord=await db.records.get(auditId)
         if(!savedRecord||savedRecord.kind!=='transaction'||
