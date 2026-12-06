@@ -23,9 +23,11 @@ describe('canonical task classification', () => {
   it('keeps first-occurrence status independent from the recurring schedule state', () => {
     const completedSeed = task('weekly seed', { recurrence: 'Weekly', date: '2026-12-06', status: 'Completed', recurrenceState: 'Active' })
     const pausedRule = task('paused rule', { recurrence: 'Weekly', date: '2026-12-06', status: 'Not started', recurrenceState: 'Paused' })
+    const cancelledSeedActiveRule = task('cancelled first task, active schedule', { recurrence: 'Weekly', date: '2026-12-06', status: 'Cancelled', recurrenceState: 'Active' })
     const legacyCancelledRule = task('legacy paused rule', { recurrence: 'Weekly', date: '2026-12-06', status: 'Cancelled' })
     expect(isRecurringSchedulePaused(completedSeed)).toBe(false)
     expect(isRecurringSchedulePaused(pausedRule)).toBe(true)
+    expect(isRecurringSchedulePaused(cancelledSeedActiveRule)).toBe(false)
     expect(isRecurringSchedulePaused(legacyCancelledRule)).toBe(true)
     expect(normalizeTaskStatus(completedSeed.status)).toBe('Completed')
   })
