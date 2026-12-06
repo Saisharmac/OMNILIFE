@@ -30,14 +30,14 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
         <div className="task-schedule-list">
           {schedules.map(schedule => {
             const generated = occurrences.filter(item => item.recurrenceSource === schedule.id)
-            const upcoming = generated
-              .filter(item => taskScheduledDate(item) >= today && !['Completed', 'Cancelled'].includes(normalizeTaskStatus(item.status)))
+            const cancelled = normalizeTaskStatus(schedule.status) === 'Cancelled'
+            const upcoming = cancelled ? [] : generated
+              .filter(item => taskScheduledDate(item) >= today && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(item.status)))
               .sort(compareTasksByDueDate)
             const next = upcoming[0]
             const cadence = schedule.recurrence === 'Weekly'
               ? 'Weekly · ' + (schedule.recurrenceDay || 'weekday not set')
               : 'Every ' + String(schedule.recurrence || '—').toLowerCase()
-            const cancelled = normalizeTaskStatus(schedule.status) === 'Cancelled'
             const startDate = taskScheduledDate(schedule)
             return (
               <article className="task-schedule-row" key={schedule.id}>
