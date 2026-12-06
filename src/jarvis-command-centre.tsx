@@ -262,7 +262,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       await persistMessage('jarvis',response);say(response);return
     }
     if(/help|what can you do/i.test(lower)){
-      const response='I can prepare tomorrow’s task list, read today’s and tomorrow’s commitments, and check in on habits and planned tasks. I will ask before changing your records.'
+      const response='I can open Finance, Tasks, Plan, Nutrition, Journal, Insights and other workspaces by voice. I can prepare tomorrow’s task list, review commitments, and check in on habits. I will ask before changing your records.'
       await persistMessage('jarvis',response);say(response);return
     }
     const response='I have captured that in our local conversation. I do not have a safe, verified action for that command yet. Try “plan tomorrow”, “what are my tasks today?”, or “what is scheduled tomorrow?”.'
