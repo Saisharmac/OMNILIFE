@@ -8,15 +8,15 @@ describe('OMNI finance intent',()=>{
   it('prepares an expense from an explicit amount and local account',()=>{
     const r=parseFinanceIntent(base,'I spent ₹250 on groceries from HDFC Savings','2026-12-06')
     expect(r.status).toBe('ready')
-    if(r.status==='ready')expect(r.draft).toMatchObject({transactionType:'Expense',amount:250,amountMinor:25000,accountId:'a1',accountName:'HDFC Savings',category:'Food',date:'2026-12-06'})
+    if(r.status==='ready')expect(r.draft).toMatchObject({transactionType:'Expense',title:'Groceries',amount:250,amountMinor:25000,accountId:'a1',accountName:'HDFC Savings',category:'Food',date:'2026-12-06'})
   })
   it('prepares income from an explicit account',()=>{
     const r=parseFinanceIntent(base,'I received 50000 rupees salary in SBI Salary','2026-12-06')
     expect(r.status).toBe('ready')
-    if(r.status==='ready')expect(r.draft).toMatchObject({transactionType:'Income',amount:50000,accountId:'a2',category:'Salary'})
+    if(r.status==='ready')expect(r.draft).toMatchObject({transactionType:'Income',title:'Salary',amount:50000,accountId:'a2',category:'Salary'})
   })
   it('requires a saved source and destination for internal transfers',()=>{
-    expect(parseFinanceIntent(base,'Transfer ₹1000 from HDFC Savings to SBI Salary','2026-12-06')).toMatchObject({status:'ready',draft:{transactionType:'Transfer',amount:1000,accountId:'a1',toAccountId:'a2'}})
+    expect(parseFinanceIntent(base,'Transfer ₹1000 from HDFC Savings to SBI Salary','2026-12-06')).toMatchObject({status:'ready',draft:{transactionType:'Transfer',title:'Account transfer',amount:1000,accountId:'a1',toAccountId:'a2'}})
   })
   it('asks for an account instead of guessing',()=>{
     expect(parseFinanceIntent(base,'I spent 250 on food','2026-12-06')).toMatchObject({status:'missing',missing:['account']})
