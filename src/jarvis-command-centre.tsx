@@ -21,6 +21,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [voiceRate,setVoiceRate]=useState(1)
   const [voiceURI,setVoiceURI]=useState('')
   const [availableVoices,setAvailableVoices]=useState<SpeechSynthesisVoice[]>([])
+  const [notificationPermission,setNotificationPermission]=useState(typeof Notification==='undefined'?'unsupported':Notification.permission)
   const [messages,setMessages]=useState<{role:'jarvis'|'you';text:string}[]>([{role:'jarvis',text:'I am online. We can plan tomorrow, review your commitments, or check in on today. What would you like to do?'}])
   const [draft,setDraft]=useState<DraftTask[]>([])
   const [draftSource,setDraftSource]=useState('local')
@@ -58,13 +59,14 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const todayProtein=todayMeals.reduce((s,r)=>s+Number(r.protein||0),0)
 
   useEffect(()=>{active.current=true;return()=>{active.current=false;recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
+  useEffect(()=>{setNotificationPermission(typeof Notification==='undefined'?'unsupported':Notification.permission)},[])
   useEffect(()=>{if(!('speechSynthesis'in window))return;const synth=window.speechSynthesis;const refresh=()=>setAvailableVoices(synth.getVoices());refresh();synth.addEventListener('voiceschanged',refresh);return()=>synth.removeEventListener('voiceschanged',refresh)},[])
   useEffect(()=>{if(!ready)return;const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{};setVoiceLanguage(String(pref.voiceLanguage||'en-IN'));setVoiceRate(Math.min(1.5,Math.max(0.7,Number(pref.voiceRate)||1)));setVoiceURI(String(pref.voiceURI||''))},[ready])
   useEffect(()=>{if(!ready)return;const audit=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-action-audit').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt)))[0];if(audit)setLastActionAudit(audit);const history=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-message').sort((a,b)=>String(a.value?.createdAt||a.createdAt).localeCompare(String(b.value?.createdAt||b.createdAt))).slice(-30).map(r=>({role:r.value?.role==='you'?'you' as const:'jarvis' as const,text:String(r.value?.text||'')}));if(history.length)setMessages(history)},[ready])
   useEffect(()=>{
     let stopped=false
     const evaluate=async()=>{
-      if(stopped||!ready||document.visibilityState==='hidden'||checkIn)return
+      if(stopped||!ready||checkIn)return
       const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{}
       if(pref.paused||pref.proactiveEnabled===false)return
       const hour=new Date().getHours()
@@ -76,6 +78,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       if(hour>=19&&hour<21&&!records.some(r=>r.kind==='setting'&&r.title===planPromptKey)){
         const now=new Date().toISOString()
         setCheckIn({id:planPromptKey,kind:'setting',title:'Prepare tomorrow’s plan',value:{planPrompt:true},createdAt:now,updatedAt:now} as RecordBase)
+        void notifyCheckIn('Prepare tomorrow','JARVIS is ready to plan tomorrow’s tasks, activities and habits.')
         await addRecord({kind:'setting',title:planPromptKey,date:today,value:{shownAt:now}})
         return
       }
@@ -86,8 +89,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
       const dayHabits=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed))
       const pick=candidates[0]||null
-      if(pick){setCheckIn(pick);setCheckInAnswer('');await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:pick.id,shownAt:new Date().toISOString()}})}
-      else if(dayHabits.length){const habit=dayHabits[0];setCheckIn({id:habit.id,kind:'setting',title:habit.value.name||'Habit',value:{habitId:habit.id},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()} as RecordBase);setCheckInAnswer('')}
+      if(pick){setCheckIn(pick);setCheckInAnswer('');void notifyCheckIn('JARVIS check-in',`Did you complete ${pick.title}?`);await addRecord({kind:'setting',title:'jarvis-checkin-shown',date:today,value:{itemId:pick.id,shownAt:new Date().toISOString()}})}
+      else if(dayHabits.length){const habit=dayHabits[0];setCheckIn({id:habit.id,kind:'setting',title:habit.value.name||'Habit',value:{habitId:habit.id},createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()} as RecordBase);setCheckInAnswer('');void notifyCheckIn('JARVIS habit check-in',`Did you complete ${habit.value.name||'your habit'}?`)}
       const minutes=Number(pref.minIntervalMinutes??75)+Math.floor(Math.random()*Math.max(1,Number(pref.randomRangeMinutes??75)))
       const next=Date.now()+minutes*60000
       nextCheckAt.current=next
@@ -102,6 +105,19 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   },[records,checkIn,today,openTasks,habits])
 
   useEffect(()=>{if(checkIn)onNotice(checkIn.value?.planPrompt?'JARVIS is ready to plan tomorrow. Open the JARVIS workspace.':`JARVIS check-in: Did you complete “${checkIn.title}”? Open the JARVIS workspace to respond.`)},[checkIn?.id])
+  async function notifyCheckIn(title:string,body:string){
+    const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{}
+    if(!pref.notificationsEnabled||typeof Notification==='undefined'||Notification.permission!=='granted')return
+    try{
+      if('serviceWorker'in navigator){const registration=await navigator.serviceWorker.ready;await registration.showNotification('OMNILIFE · JARVIS',{body,tag:'omnilife-jarvis-checkin',renotify:false,data:{type:'OPEN_JARVIS',title}})}
+      else new Notification(title,{body,tag:'omnilife-jarvis-checkin'})
+    }catch{onNotice('JARVIS check-in is ready in the app. Notification delivery was unavailable.')}
+  }
+  async function enableNotifications(){
+    if(typeof Notification==='undefined'){setNotificationPermission('unsupported');return}
+    try{const permission=await Notification.requestPermission();setNotificationPermission(permission);await savePreference('notificationsEnabled',permission==='granted');onNotice(permission==='granted'?'JARVIS notifications enabled.':'Notification permission was not granted.')}
+    catch{setNotificationPermission('denied');onNotice('Could not request notification permission in this browser.')}
+  }
   function say(text:string){
     if(!('speechSynthesis'in window)){setVoiceError('Speech playback is not supported in this browser.');return}
     window.speechSynthesis.cancel()
@@ -308,6 +324,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>JARVIS action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
     {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. JARVIS will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
     <section className="panel"><div className="panel-title"><div><h3>Voice settings</h3><p>Speech language and playback preferences are stored locally. Device voice availability varies by browser.</p></div></div><div className="setting-row"><div><b>Voice language</b><small>Used for speech recognition and spoken replies.</small></div><select value={voiceLanguage} onChange={e=>{setVoiceLanguage(e.target.value);void savePreference('voiceLanguage',e.target.value)}}><option value="en-IN">English (India)</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select></div><div className="setting-row"><div><b>Spoken reply speed</b><small>{voiceRate.toFixed(1)}× playback rate</small></div><input type="range" min="0.7" max="1.5" step="0.1" value={voiceRate} onChange={e=>setVoiceRate(Number(e.target.value))} onMouseUp={()=>void savePreference('voiceRate',voiceRate)} onTouchEnd={()=>void savePreference('voiceRate',voiceRate)}/></div><div className="setting-row"><div><b>Device voice</b><small>{availableVoices.length} voices available</small></div><select value={voiceURI} onChange={e=>{setVoiceURI(e.target.value);void savePreference('voiceURI',e.target.value)}}><option value="">Automatic</option>{availableVoices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></div><button className="secondary-btn" onClick={()=>say('Voice settings saved. JARVIS is ready.')}><Volume2 size={15}/> Test voice</button></section>
+    <section className="panel"><div className="panel-title"><div><h3>Android notifications</h3><p>Allow JARVIS to notify you about check-ins while OMNILIFE remains open in the background. Closed-app delivery is not guaranteed.</p></div></div><div className="setting-row"><div><b>Permission status</b><small>{notificationPermission==='granted'?'Browser permission granted':notificationPermission==='denied'?'Permission denied in browser settings':notificationPermission==='unsupported'?'Notifications are not supported here':'Permission not requested'}</small></div><button className="secondary-btn" onClick={()=>void enableNotifications()} disabled={notificationPermission==='unsupported'}>{notificationPermission==='granted'?'Enable / refresh':'Enable notifications'}</button></div></section>
     <section className="panel"><div className="panel-title"><div><h3>Proactive check-ins</h3><p>Randomised prompts while this app is open and active. Browser background delivery is not guaranteed.</p></div></div>
       <div className="setting-row"><div><b>JARVIS check-ins</b><small>Ask about open tasks and habits during the day.</small></div><input type="checkbox" checked={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.proactiveEnabled!==false} onChange={e=>void savePreference('proactiveEnabled',e.target.checked)}/></div>
       <div className="setting-row"><div><b>Quiet window</b><small>Start and end hours (24-hour local time).</small></div><div style={{display:'flex',gap:6}}><input aria-label="Check-in start hour" type="number" min="0" max="23" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowStart??9} onBlur={e=>void savePreference('windowStart',Math.min(23,Math.max(0,Number(e.target.value)||0)))}/><input aria-label="Check-in end hour" type="number" min="1" max="24" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowEnd??21} onBlur={e=>void savePreference('windowEnd',Math.min(24,Math.max(1,Number(e.target.value)||21)))}/></div></div>
