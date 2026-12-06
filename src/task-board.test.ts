@@ -81,6 +81,14 @@ describe('task board grouping and date views', () => {
   })
 
 
+  it('sorts same-deadline tasks by scheduled calendar day before time of day', () => {
+    const rows = [
+      task('scheduled later', 'Not started', { date: '2026-12-20', start: '2026-12-15T08:00' }),
+      task('scheduled earlier', 'Not started', { date: '2026-12-20', start: '2026-12-10T14:00' }),
+    ]
+    expect(rows.sort(compareTasksByDueDate).map(item => item.id)).toEqual(['scheduled earlier', 'scheduled later'])
+  })
+
   it('uses explicit due dates for overdue checks and scheduled dates only as a sort fallback', () => {
     const scheduledOnly = task('scheduled only', 'Not started', { start: '2026-12-01T11:00' })
     expect(taskDueDate(scheduledOnly)).toBe('')
