@@ -62,8 +62,10 @@ export function summarizeFinance(accounts: PlainRecord[], transactions: PlainRec
   const monthExpensesMinor = sum(expenses.filter(inMonth), item => toMinor(item.amount, item.amountMinor)) + sum(transfers.filter(inMonth), item => toMinor(item.transferFee, item.transferFeeMinor))
   const accountBalances = new Map<string, number>()
   for (const account of accounts) accountBalances.set(account.id, accountBalanceMinor(account, transactions, accounts))
-  const cashMinor = Array.from(accountBalances.values()).reduce((total, value) => total + value, 0)
-  const investmentsMinor = sum(investments, item => toMinor(item.value, item.valueMinor))
+  const investmentAccountIds = new Set(accounts.filter(account => String(account.accountType || '').toLowerCase().includes('investment')).map(account => account.id))
+  const cashMinor = Array.from(accountBalances.entries()).reduce((total, [id, value]) => total + (investmentAccountIds.has(id) ? 0 : value), 0)
+  const investmentAccountCashMinor = Array.from(accountBalances.entries()).reduce((total, [id, value]) => total + (investmentAccountIds.has(id) ? value : 0), 0)
+  const investmentsMinor = sum(investments, item => toMinor(item.value, item.valueMinor)) + investmentAccountCashMinor
   const liabilitiesMinor = sum(loans, item => toMinor(item.outstanding, item.outstandingMinor))
   const assetsMinor = cashMinor + investmentsMinor
   const netWorthMinor = assetsMinor - liabilitiesMinor
