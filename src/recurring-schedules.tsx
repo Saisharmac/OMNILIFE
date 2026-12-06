@@ -1,6 +1,6 @@
 import type { RecordBase } from './db'
 import { compareTasksByDueDate } from './task-board'
-import { normalizeTaskStatus, taskScheduledDate } from './domain-tasks'
+import { isRecurringSchedulePaused, normalizeTaskStatus, taskScheduledDate } from './domain-tasks'
 
 interface Props {
   schedules: RecordBase[]
@@ -30,8 +30,8 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
         <div className="task-schedule-list">
           {schedules.map(schedule => {
             const generated = occurrences.filter(item => item.recurrenceSource === schedule.id)
-            const cancelled = normalizeTaskStatus(schedule.status) === 'Cancelled'
-            const upcoming = cancelled ? [] : generated
+            const paused = isRecurringSchedulePaused(schedule)
+            const upcoming = paused ? [] : generated
               .filter(item => taskScheduledDate(item) >= today && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(item.status)))
               .sort(compareTasksByDueDate)
             const next = upcoming[0]
@@ -52,7 +52,7 @@ export default function RecurringSchedulesPanel({ schedules, occurrences, today,
                     {generated.length} future {generated.length === 1 ? 'instance' : 'instances'} generated
                     {next ? ' · Next: ' + displayDate(taskScheduledDate(next)) : ' · No upcoming unfinished instance'}
                   </small>
-                  {cancelled && <small className="task-schedule-cancelled">Cancelled schedule · no new instances will be generated</small>}
+                  {paused && <small className="task-schedule-cancelled">Paused schedule · no new instances will be generated</small>}
                 </div>
                 <button className="secondary-btn" type="button" onClick={() => onEdit(schedule)}>Edit schedule</button>
               </article>
