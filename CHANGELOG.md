@@ -1,3 +1,12 @@
+## 44.0.0 — OMNI read-only agent tools
+- Added Gemini function calling for bounded local record search across productivity, Finance, Nutrition and explicitly approved memories.
+- Local lookup remains disabled by default and requires a separate per-request permission plus the existing one-message Gemini approval.
+- Only the categories selected by the user are searchable; each lookup returns at most five field-whitelisted summaries and never exposes record IDs, account IDs, private notes, credentials or arbitrary settings.
+- The only registered AI tool is read-only search. Gemini cannot create, edit, delete, transfer or pay; existing task proposals still require explicit review and approval.
+- Added tests for category scoping, memory privacy, field redaction, tool validation and result limits.
+- No IndexedDB schema migration.
+- Updated app version to 44.0.0 and service-worker cache to v59.
+
 ## 43.0.0 — Adaptive OMNI intelligence core
 - Added a capability catalogue that ranks relevant OMNI workflows and supplies runnable examples instead of a generic unsupported-action message.
 - Reworked Gemini's system prompt around grounded reasoning, relative-date handling, transparent uncertainty, privacy boundaries and explicit action limits.
