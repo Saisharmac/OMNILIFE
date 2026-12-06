@@ -803,10 +803,10 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
         <div style={{display:'flex',gap:8,alignItems:'center'}}><span className="status"><span/>LOCAL</span><Bot size={30} color="#38bdf8"/></div>
       </div>
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:16}}>
-        <button className={listening?'primary-btn':'secondary-btn'} onClick={listening?stopVoice:listen} disabled={voiceSession}><Mic size={16}/>{listening?'Listening…':'Talk to OMNI'}</button>
-        <button className={voiceSession?'primary-btn':'secondary-btn'} onClick={voiceSession?stopVoice:startVoiceSession}><Mic size={16}/>{voiceSession?'End voice session':'Start voice session'}</button>
-        <button className="secondary-btn" onClick={()=>say('OMNI is ready. What would you like to accomplish?')}><Volume2 size={16}/> Speak</button>
-        <button className="secondary-btn" onClick={stopVoice}><VolumeX size={16}/> Stop audio</button>
+        <button className={listening?'primary-btn':'secondary-btn'} onClick={listening?stopVoice:listen} disabled={voiceSession} aria-label={listening?'Stop listening':'Start voice input'} aria-pressed={listening}><Mic size={16}/>{listening?'Listening…':'Talk to OMNI'}</button>
+        <button className={voiceSession?'primary-btn':'secondary-btn'} onClick={voiceSession?stopVoice:startVoiceSession} aria-label={voiceSession?'End voice session':'Start voice session'} aria-pressed={voiceSession}><Mic size={16}/>{voiceSession?'End voice session':'Start voice session'}</button>
+        <button className="secondary-btn" onClick={()=>say('OMNI is ready. What would you like to accomplish?')} aria-label="Speak an OMNI greeting"><Volume2 size={16}/> Speak</button>
+        <button className="secondary-btn" onClick={stopVoice} aria-label="Stop speech and voice input"><VolumeX size={16}/> Stop audio</button>
       </div>
       <div style={{display:'flex',gap:7,flexWrap:'wrap',marginTop:10}}><button className="secondary-btn" onClick={()=>onNavigate('tasks')}>Tasks</button><button className="secondary-btn" onClick={()=>onNavigate('calendar')}>Plan</button><button className="secondary-btn" onClick={()=>onNavigate('finance')}>Finance</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Nutrition</button><button className="secondary-btn" onClick={()=>onNavigate('insights')}>Insights</button><button className="secondary-btn" onClick={()=>onNavigate('home')}>Home</button></div>
       {(listening||speaking||voiceSession)&&<p className="muted-note" aria-live="polite">{voiceSession?'● Voice session active — OMNI listens after each reply and stops after five minutes.':listening?'● Listening — speak now':'◖ Speaking — tap Stop audio to interrupt'}</p>}
