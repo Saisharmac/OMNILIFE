@@ -1,12 +1,13 @@
 import {describe,expect,it} from 'vitest'
 import {resolveFoodCapture} from './omni-food-capture'
 import type {RecordBase} from './db'
-const food=(title:string,serving:string):RecordBase=>({id:title,kind:'food',title,serving,calories:105,protein:1.3,carbs:27,fat:.4,createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'})
+const food=(title:string,serving:string):RecordBase=>({id:title,kind:'food',title,serving,calories:105,protein:1.3,carbs:27,fat:.4,fiber:2.6,sugar:14.4,createdAt:'2026-12-06T00:00:00Z',updatedAt:'2026-12-06T00:00:00Z'})
 describe('OMNI food capture',()=>{
  it('scales saved banana nutrition values',()=>{const r=resolveFoodCapture([food('Banana','1 medium banana')],'I ate 2 bananas');expect(r.status).toBe('ready');if(r.status==='ready')expect(r.macros).toMatchObject({calories:210,protein:2.6,carbs:54,fat:.8})})
  it('treats a singular unquantified food as one saved serving',()=>{const r=resolveFoodCapture([food('Banana','1 medium banana')],'I ate banana');expect(r.status).toBe('ready');if(r.status==='ready'){expect(r.quantity).toBe(1);expect(r.macros.calories).toBe(105)}})
  it('asks for quantity when an unquantified plural is used',()=>expect(resolveFoodCapture([food('Banana','1 medium banana')],'I ate bananas')).toEqual({status:'quantity-ambiguous',foodName:'Banana'}))
  it('accepts a natural singular article',()=>expect(resolveFoodCapture([food('Banana','1 medium banana')],'I ate a banana')).toMatchObject({status:'ready',quantity:1}))
+ it('does not treat missing nutrition fields as zero',()=>{const item=food('Banana','1 medium banana');delete item.fiber;expect(resolveFoodCapture([item],'I ate banana')).toMatchObject({status:'nutrition-incomplete',foodName:'Banana',missing:['fiber']})})
  it('refuses uncertain gram-based serving conversion',()=>expect(resolveFoodCapture([food('Banana','100 g')],'I ate 2 bananas')).toMatchObject({status:'serving-ambiguous'}))
  it('flags ambiguous catalogue matches',()=>expect(resolveFoodCapture([food('Banana','1 piece'),food('Banana large','1 piece')],'I ate 2 bananas')).toMatchObject({status:'ambiguous'}))
  it('does not fabricate a missing food',()=>expect(resolveFoodCapture([],'I ate 2 bananas')).toEqual({status:'not-found'}))
