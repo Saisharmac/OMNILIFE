@@ -10,7 +10,7 @@ import { findScheduleConflicts } from './domain-schedule'
 import { parseTaskIntent } from './omni-task-intent'
 import { parseJournalIntent, type JournalIntent } from './omni-journal-intent'
 import { resolveFoodCapture } from './omni-food-capture'
-import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance-intent'
+import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance-intent'\nimport { executeFinanceAction } from './omni-finance-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
@@ -418,59 +418,10 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   }
   async function approveFinanceAction(){
     if(!financeDraft)return
-    let recordId=''
-    let auditId=''
-    let duplicate=false
-    const approvedAt=new Date().toISOString()
-    const note='Captured by OMNI from: '+financeDraft.sourceText
-    try{
-      await db.transaction('rw',db.records,async()=>{
-        const recent=await db.records.where('kind').equals('transaction').filter(record=>
-          record.source==='omni-approved-natural-language'&&record.notes===note&&
-          record.transactionType===financeDraft.transactionType&&
-          Number(record.amountMinor)===financeDraft.amountMinor&&
-          record.accountId===financeDraft.accountId&&
-          (record.toAccountId||'')===(financeDraft.toAccountId||'')&&
-          Date.now()-new Date(record.createdAt).getTime()<5*60*1000
-        ).first()
-        if(recent){duplicate=true;return}
-        const saved=await addRecord({
-          kind:'transaction',
-          title:financeDraft.transactionType==='Transfer'?'Transfer':financeDraft.transactionType==='Income'?'Income':'Expense',
-          transactionType:financeDraft.transactionType,
-          amount:financeDraft.amount,amountMinor:financeDraft.amountMinor,
-          accountId:financeDraft.accountId,account:financeDraft.accountName,
-          toAccountId:financeDraft.toAccountId||'',toAccount:financeDraft.toAccountName||'',
-          category:financeDraft.category,date:financeDraft.date,notes:note,
-          source:'omni-approved-natural-language'
-        })
-        recordId=saved.id
-        const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{
-          operation:'finance_transaction_create',recordId,
-          transactionType:financeDraft.transactionType,amountMinor:financeDraft.amountMinor,
-          accountId:financeDraft.accountId,toAccountId:financeDraft.toAccountId||null,
-          sourceText:financeDraft.sourceText,approvedAt
-        }})
-        auditId=audit.id
-      })
-      if(duplicate){
-        onNotice('This same finance command was already recorded recently. I did not create a duplicate.')
-        setFinanceDraft(null)
-        return
-      }
-      const savedRecord=await db.records.get(recordId)
-      const auditRecord=await db.records.get(auditId)
-      if(!savedRecord||savedRecord.kind!=='transaction'||
-        savedRecord.transactionType!==financeDraft.transactionType||
-        Number(savedRecord.amountMinor)!==financeDraft.amountMinor||
-        savedRecord.accountId!==financeDraft.accountId||
-        !auditRecord||auditRecord.value?.recordId!==recordId||
-        auditRecord.value?.operation!=='finance_transaction_create'){
-        throw new Error('The finance record and action receipt could not both be verified.')
-      }
-    }catch(error){
-      const detail=error instanceof Error?error.message:'Unknown storage error'
-      onNotice('OMNI could not verify this finance save. Your proposal is still available; check Finance before retrying. '+detail)
+    const result=await executeFinanceAction(financeDraft,true)
+    if(!result.ok){
+      onNotice(result.message)
+      if(result.recordIds?.length)setFinanceDraft(null)
       return
     }
     const savedDraft=financeDraft
