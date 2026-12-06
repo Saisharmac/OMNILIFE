@@ -15,6 +15,7 @@ function registerLoanAction():void{
       {key:'interest',label:'Annual interest rate',required:true,validate:value=>Number.isFinite(Number(value))&&Number(value)>=0&&Number(value)<=100?null:'Interest rate must be between 0% and 100%.'},
       {key:'emi',label:'EMI',required:true,validate:value=>Number.isFinite(Number(value))&&Number(value)>0?null:'EMI must be greater than zero.'},
       {key:'frequency',label:'Payment frequency',required:true,validate:value=>['Monthly','Weekly','Quarterly','Yearly'].includes(String(value))?null:'Choose a supported payment frequency.'},
+      {key:'lender',label:'Lender or borrower',validate:value=>value===undefined||typeof value==='string'?null:'Lender must be text.'},
       {key:'sourceText',label:'Original command',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'The original command is required for the audit.'}
     ],
     execute:async(input,context):Promise<OmniActionResult>=>{
