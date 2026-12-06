@@ -14,6 +14,8 @@ import { parseFinanceIntent, type FinanceTransactionDraft } from './omni-finance
 import { executeFinanceAction } from './omni-finance-action'
 import { parseBudgetIntent, type BudgetDraft } from './omni-budget-intent'
 import { executeBudgetAction } from './omni-budget-action'
+import { parseLoanIntent, type LoanDraft } from './omni-loan-intent'
+import { executeLoanAction } from './omni-loan-action'
 import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
@@ -57,6 +59,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   const [journalDraft,setJournalDraft]=useState<JournalIntent|null>(null)
   const [financeDraft,setFinanceDraft]=useState<FinanceDraft|null>(null)
   const [budgetDraft,setBudgetDraft]=useState<BudgetDraft|null>(null)
+  const [loanDraft,setLoanDraft]=useState<LoanDraft|null>(null)
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const voiceSessionRef=useRef(false)
   const speakingRef=useRef(false)
@@ -275,6 +278,22 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response=taken.length?'Today you logged '+taken.length+' dose event(s): '+names.join(', ')+'.':'No supplements are logged today yet.'
       await persistMessage('jarvis',response);say(response);return
     }
+    const loanCapture=parseLoanIntent(records,text)
+    if(loanCapture.status==='ready'){
+      setLoanDraft(loanCapture.draft)
+      const draft=loanCapture.draft
+      const money=(value:number)=>'₹'+value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+      const response='I prepared a '+draft.title.toLowerCase()+' record. Original principal '+money(draft.principal)+', outstanding '+money(draft.outstanding)+', annual interest '+draft.interest+'%, EMI '+money(draft.emi)+'. '+(draft.lender?'Lender: '+draft.lender+'. ':'Lender not specified. ')+(draft.defaultedFrequency?'Payment frequency not stated; using Monthly. ':'Payment frequency: '+draft.frequency+'. ')+'Review and explicitly confirm before I save this local liability record.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(loanCapture.status==='missing'){
+      const response='I recognized a loan creation request, but I need: '+loanCapture.missing.join(', ')+'. Please provide those explicit terms; I will not estimate or invent them. Nothing has been saved.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(loanCapture.status==='invalid'){
+      const response='I cannot prepare this loan record: '+loanCapture.reason+' Nothing has been saved.'
+      await persistMessage('jarvis',response);say(response);return
+    }
     const budgetCapture=parseBudgetIntent(records,text,today)
     if(budgetCapture.status==='ready'){
       setBudgetDraft(budgetCapture.draft)
@@ -435,6 +454,21 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   async function deleteMemory(item:RecordBase){
     if(!window.confirm('Delete this local OMNI memory?'))return
     await removeRecord(item.id);await onRefresh();onNotice('Local OMNI memory deleted.')
+  }
+  async function approveLoanAction(){
+    if(!loanDraft)return
+    const result=await executeLoanAction(loanDraft,true)
+    if(!result.ok){
+      onNotice(result.message)
+      if(result.message.includes('No duplicate was created'))setLoanDraft(null)
+      return
+    }
+    const saved=loanDraft
+    setLoanDraft(null)
+    await onRefresh()
+    const amount='₹'+saved.outstanding.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})
+    const response='Confirmed. I saved '+saved.title+' with '+amount+' outstanding in local Finance. This is a liability record only; no loan was applied for, disbursed or repaid.'
+    await persistMessage('jarvis',response);say(response);onNotice(response)
   }
   async function approveBudgetAction(){
     if(!budgetDraft)return
@@ -643,6 +677,12 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:12,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending my message and the selected context categories above to Gemini for this request.</label>
       <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
+    {loanDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
+      <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed loan / liability</h3><p>No loan record has been written yet.</p></div></div>
+      <div className="compact-row"><div className="row-grow"><b>{loanDraft.title}</b><small>Original principal · ₹{loanDraft.principal.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</small><small>Outstanding · ₹{loanDraft.outstanding.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</small><small>Annual interest · {loanDraft.interest}% · EMI · ₹{loanDraft.emi.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</small><small>Lender · {loanDraft.lender||'Not specified'} · Frequency · {loanDraft.frequency}{loanDraft.defaultedFrequency?' (defaulted)':''}</small><small>Source: {loanDraft.sourceText}</small></div></div>
+      <p className="muted-note">This records a liability in OMNILIFE only. It does not apply for credit, contact a lender, move money or make repayments.</p>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveLoanAction()}><ShieldCheck size={15}/> Confirm and save</button><button className="secondary-btn" onClick={()=>setLoanDraft(null)}>Discard</button></div>
+    </section>}
     {budgetDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
       <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed monthly budget</h3><p>No budget record has been written yet.</p></div></div>
       <div className="compact-row"><div className="row-grow"><b>{budgetDraft.category} · ₹{budgetDraft.limit.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>Monthly limit · {budgetDraft.month}</small><small>{budgetDraft.defaultedMonth?'Month was not stated; using the current month.':'Month supplied in your command.'}</small><small>Source: {budgetDraft.sourceText}</small></div></div>
