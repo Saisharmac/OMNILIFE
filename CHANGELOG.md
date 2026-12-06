@@ -1,3 +1,11 @@
+## 35.1.0 — Commercial trust and feedback foundations
+- Added a user-facing privacy policy covering IndexedDB storage, backups, optional Gemini processing, browser speech recognition, notifications and data deletion.
+- Added an in-app feedback capture flow that stores feedback locally and clearly states that it is not automatically transmitted.
+- Added a direct issue-tracker link for users who choose to share a report, plus a privacy-policy link in Settings.
+- No telemetry or analytics were introduced; a remote analytics service is intentionally deferred until a consented backend exists.
+- No IndexedDB schema migration.
+- Updated service-worker cache to v42.
+
 ## 35.0.0 — First-run onboarding and privacy tour
 - Added a three-step first-run guide covering the product model, local data storage, backups, optional AI, voice permissions and estimate limitations.
 - Onboarding appears only for a genuinely fresh installation; existing users and existing records/preferences are not interrupted.
