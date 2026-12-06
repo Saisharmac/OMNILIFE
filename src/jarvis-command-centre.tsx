@@ -262,7 +262,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response='I prepared a workout log for '+exercise+'. Review the detected sets, reps, load, effort and duration, then approve to save it locally.'
       await persistMessage('jarvis',response);say(response);return
     }
-    if(/^(?:i\s+(?:ate|had|consumed)|ate|had|log|record|add)\s+\d/i.test(text)){
+    if(/^(?:i\s+(?:ate|had|consumed)|ate|had|consumed)\s+|^(?:log|record|add)\s+\d/i.test(text)){
       const result=resolveFoodCapture(records,text)
       if(result.status==='ready'){
         setNutritionDraft({kind:'food',foodId:result.food.id,name:result.food.title,quantity:result.quantity,unit:result.unit,calories:result.macros.calories||0,protein:result.macros.protein||0,carbs:result.macros.carbs||0,fat:result.macros.fat||0,fiber:result.macros.fiber||0,sugar:result.macros.sugar||0,sourceText:result.sourceText})
@@ -270,8 +270,10 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
         await persistMessage('jarvis',response);say(response);return
       }
       if(result.status==='ambiguous'){const response='I found multiple matches: '+result.matches.join(', ')+'. Please specify which saved food you mean.';await persistMessage('jarvis',response);say(response);return}
+      if(result.status==='quantity-ambiguous'){const response='I found '+result.foodName+' in your saved food catalogue. How many did you eat?';await persistMessage('jarvis',response);say(response);return}
+      if(result.status==='nutrition-incomplete'){const response='Your saved '+result.foodName+' entry is missing reliable nutrition fields: '+result.missing.join(', ')+'. Complete those fields in Nutrition before logging; I will not fill them with guessed values.';await persistMessage('jarvis',response);say(response);return}
       if(result.status==='serving-ambiguous'){const response='The saved serving for '+result.foodName+' is '+result.serving+'. I cannot safely convert that to pieces. Update the serving basis or specify a matching serving.';await persistMessage('jarvis',response);say(response);return}
-      const response='I could not find a matching saved food entry. Add or verify it in Nutrition first; I will not invent calories or macros.';await persistMessage('jarvis',response);say(response);return
+      if(!/^(?:i\\s+)?had\\s+/i.test(text)){const response='I could not find a matching saved food entry. Add or verify it in Nutrition first; I will not invent calories or macros.';await persistMessage('jarvis',response);say(response);return}
     }
     if(/^(?:please\s+)?(?:log|record|take)\s+(?:my\s+)?(?:supplement\s+)?/i.test(lower)){
       const query=lower.replace(/^(?:please\s+)?(?:log|record|take)\s+(?:my\s+)?(?:supplement\s+)?/i,'').trim()
@@ -383,26 +385,84 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
   async function approveNutritionAction(){
     if(!nutritionDraft)return
     let recordId=''
-    if(nutritionDraft.kind==='supplement'){
-      const now=new Date()
-      const recent=records.some(r=>r.kind==='setting'&&String(r.title||'').startsWith('supplement-dose-')&&r.value?.supplementId===nutritionDraft.supplementId&&Date.now()-new Date(r.value?.loggedAt||r.createdAt).getTime()<60000)
-      if(recent){onNotice('A dose for this supplement was just logged.');setNutritionDraft(null);return}
-      const title=`supplement-dose-${today}-${nutritionDraft.supplementId}-${now.getTime()}`
-      const saved=await addRecord({kind:'setting',title,date:today,value:{supplementId:nutritionDraft.supplementId,name:nutritionDraft.name,dose:nutritionDraft.dose,unit:nutritionDraft.unit,completed:true,zeroCalorie:true,calories:0,loggedAt:now.toISOString(),timeOfDay:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,source:'jarvis-approved'}})
-      recordId=saved.id
-    }else if(nutritionDraft.kind==='workout'){
-      const saved=await addRecord({kind:'setting',title:'training-session',date:today,value:{trainingType:nutritionDraft.trainingType,exercise:nutritionDraft.exercise,muscleGroups:nutritionDraft.muscleGroups,sets:nutritionDraft.sets,reps:nutritionDraft.reps,weightKg:nutritionDraft.weightKg,rpe:nutritionDraft.rpe,durationMinutes:nutritionDraft.durationMinutes,intensity:nutritionDraft.rpe>=9?'Very hard':nutritionDraft.rpe>=7?'Hard':'Moderate',loggedAt:new Date().toISOString(),source:'omni-approved'}})
-      recordId=saved.id
-    }else{
-      const note='Captured by OMNI from: '+nutritionDraft.sourceText
-      if(records.some(r=>r.kind==='foodEntry'&&r.foodId===nutritionDraft.foodId&&r.notes===note&&Date.now()-new Date(r.createdAt).getTime()<60000)){onNotice('This food sentence was already logged recently.');setNutritionDraft(null);return}
-      const saved=await addRecord({kind:'foodEntry',title:nutritionDraft.name,date:today,meal:'Other',quantity:nutritionDraft.quantity,unit:nutritionDraft.unit,foodId:nutritionDraft.foodId,calories:nutritionDraft.calories,protein:nutritionDraft.protein,carbs:nutritionDraft.carbs,fat:nutritionDraft.fat,fiber:nutritionDraft.fiber,sugar:nutritionDraft.sugar,notes:note,source:'omni-approved-natural-language'})
-      recordId=saved.id
+    let auditId=''
+    let duplicate=false
+    const approvedAt=new Date().toISOString()
+    try{
+      await db.transaction('rw',db.records,async()=>{
+        if(nutritionDraft.kind==='supplement'){
+          const recent=await db.records.where('kind').equals('setting').filter(r=>
+            String(r.title||'').startsWith('supplement-dose-')&&
+            r.value?.supplementId===nutritionDraft.supplementId&&
+            Date.now()-new Date(r.value?.loggedAt||r.createdAt).getTime()<60000
+          ).first()
+          if(recent){duplicate=true;return}
+          const now=new Date()
+          const title=`supplement-dose-${today}-${nutritionDraft.supplementId}-${now.getTime()}`
+          const saved=await addRecord({kind:'setting',title,date:today,value:{
+            supplementId:nutritionDraft.supplementId,name:nutritionDraft.name,
+            dose:nutritionDraft.dose,unit:nutritionDraft.unit,completed:true,
+            zeroCalorie:true,calories:0,loggedAt:now.toISOString(),
+            timeOfDay:`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,
+            source:'jarvis-approved'
+          }})
+          recordId=saved.id
+        }else if(nutritionDraft.kind==='workout'){
+          const saved=await addRecord({kind:'setting',title:'training-session',date:today,value:{
+            trainingType:nutritionDraft.trainingType,exercise:nutritionDraft.exercise,
+            muscleGroups:nutritionDraft.muscleGroups,sets:nutritionDraft.sets,reps:nutritionDraft.reps,
+            weightKg:nutritionDraft.weightKg,rpe:nutritionDraft.rpe,
+            durationMinutes:nutritionDraft.durationMinutes,
+            intensity:nutritionDraft.rpe>=9?'Very hard':nutritionDraft.rpe>=7?'Hard':'Moderate',
+            loggedAt:approvedAt,source:'omni-approved'
+          }})
+          recordId=saved.id
+        }else{
+          const note='Captured by OMNI from: '+nutritionDraft.sourceText
+          const recent=await db.records.where('kind').equals('foodEntry').filter(r=>
+            r.foodId===nutritionDraft.foodId&&r.notes===note&&
+            Date.now()-new Date(r.createdAt).getTime()<60000
+          ).first()
+          if(recent){duplicate=true;return}
+          const saved=await addRecord({
+            kind:'foodEntry',title:nutritionDraft.name,date:today,meal:'Other',
+            quantity:nutritionDraft.quantity,unit:nutritionDraft.unit,foodId:nutritionDraft.foodId,
+            calories:nutritionDraft.calories,protein:nutritionDraft.protein,
+            carbs:nutritionDraft.carbs,fat:nutritionDraft.fat,
+            fiber:nutritionDraft.fiber,sugar:nutritionDraft.sugar,
+            notes:note,source:'omni-approved-natural-language'
+          })
+          recordId=saved.id
+        }
+        const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{
+          operation:'nutrition_training_log',actionType:nutritionDraft.kind,recordId,
+          ...(nutritionDraft.kind==='food'?{sourceText:nutritionDraft.sourceText}:{}),
+          approvedAt
+        }})
+        auditId=audit.id
+      })
+      if(duplicate){
+        onNotice(nutritionDraft.kind==='supplement'?'A dose for this supplement was just logged.':'This food sentence was already logged recently.')
+        setNutritionDraft(null)
+        return
+      }
+      const savedRecord=await db.records.get(recordId)
+      const auditRecord=await db.records.get(auditId)
+      const expectedKind=nutritionDraft.kind==='food'?'foodEntry':'setting'
+      if(!savedRecord||savedRecord.kind!==expectedKind||!auditRecord||
+        auditRecord.value?.recordId!==recordId||
+        auditRecord.value?.operation!=='nutrition_training_log'){
+        throw new Error('The saved record and action receipt could not both be verified.')
+      }
+    }catch(error){
+      const detail=error instanceof Error?error.message:'Unknown storage error'
+      onNotice('OMNI could not verify this save. Your proposal is still available; check the Nutrition log before retrying. '+detail)
+      return
     }
-    await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'nutrition_training_log',actionType:nutritionDraft.kind,recordId,approvedAt:new Date().toISOString()}})
     const name=nutritionDraft.kind==='supplement'?nutritionDraft.name:nutritionDraft.kind==='workout'?nutritionDraft.exercise:nutritionDraft.name
     const kind=nutritionDraft.kind
-    setNutritionDraft(null);await onRefresh()
+    setNutritionDraft(null)
+    await onRefresh()
     const response='Approved. I saved '+name+' to your local '+(kind==='supplement'?'supplement log.':kind==='workout'?'training log.':'nutrition log.')
     await persistMessage('jarvis',response);say(response);onNotice(response)
   }

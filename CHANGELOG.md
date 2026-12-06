@@ -1,3 +1,13 @@
+## 40.1.0 — Natural-language singular food capture hotfix
+- Fixed the OMNI food-command dispatcher so ordinary statements such as “I ate banana” reach the Nutrition capture workflow instead of falling through to generic conversation.
+- Treats a singular food phrase (including “a banana”) as one saved catalogue serving only when the catalogue confirms a countable serving.
+- Asks for a quantity when an unquantified plural is supplied; preserves ambiguity and serving-basis safeguards.
+- Verifies a single countable catalogue serving (not gram/cup or multi-piece bases), rejects incomplete nutrition values, and prevents non-food “I had …” phrases from being incorrectly classified as missing foods.
+- Saves the nutrition record and audit receipt in one IndexedDB transaction, then reads both back before reporting success. Duplicate checks run inside the transaction.
+- Keeps the review-before-save and source sentence behaviour.
+- Added regression tests for singular/article/plural phrasing, countable-serving units, unit mismatch, incomplete values, and plural-food normalization. No IndexedDB schema migration.
+- Updated app version to 40.1.0 and service-worker cache to v50.
+
 ## 40.0.0 — OMNI food catalogue capture
 - Added natural-language food logging for explicit quantity statements such as “I ate 2 bananas”.
 - Resolves foods only against the local saved food catalogue and scales stored nutrition values.
