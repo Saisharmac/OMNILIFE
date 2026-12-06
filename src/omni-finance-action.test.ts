@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import {afterEach,beforeEach,describe,expect,it} from 'vitest'
-import {addRecord,allRecords,db} from './db'
+import {allRecords,db} from './db'
 import {executeFinanceAction} from './omni-finance-action'
 import type {FinanceTransactionDraft} from './omni-finance-intent'
 
@@ -11,7 +11,7 @@ const draft=(overrides:Partial<FinanceTransactionDraft>={}):FinanceTransactionDr
   ...overrides
 })
 describe('OMNI finance action registry integration',()=>{
-  beforeEach(async()=>{await db.delete();await db.open();await addRecord({kind:'account',title:'HDFC Savings'})})
+  beforeEach(async()=>{await db.delete();await db.open();const now=new Date().toISOString();await db.records.add({id:'account-hdfc',kind:'account',title:'HDFC Savings',createdAt:now,updatedAt:now})})
   afterEach(()=>{db.close()})
   it('blocks a finance write until explicit confirmation',async()=>{
     const result=await executeFinanceAction(draft(),false)
