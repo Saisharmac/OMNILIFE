@@ -1,3 +1,11 @@
+## 36.0.0 — OMNI foundation and live clock
+- Renamed visible assistant navigation and presentation to OMNI while retaining legacy page IDs, IndexedDB setting keys, message records and audit identifiers for backwards compatibility.
+- Added an isolated live local clock with seconds to the application header; one-second updates are contained in a dedicated component rather than the dashboard tree.
+- Added a typed, policy-aware action registry foundation with required-field validation, confirmation levels, idempotency metadata and explicit handler registration.
+- Updated product metadata and service-worker cache to v43.
+- No IndexedDB schema migration; existing local records and Gemini settings remain in place.
+- Cosmic source artwork integration is deferred until the supplied image can be added as a verified repository asset; no substitute is presented as the user's canonical logo.
+
 ## 35.1.0 — Commercial trust and feedback foundations
 - Added a user-facing privacy policy covering IndexedDB storage, backups, optional Gemini processing, browser speech recognition, notifications and data deletion.
 - Added an in-app feedback capture flow that stores feedback locally and clearly states that it is not automatically transmitted.

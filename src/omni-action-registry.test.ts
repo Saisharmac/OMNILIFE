@@ -1,0 +1,7 @@
+import { describe, expect, it, vi } from 'vitest'
+import { OmniActionRegistry } from './omni-action-registry'
+describe('OmniActionRegistry', () => {
+ it('validates required fields before calling handlers', async () => { const r=new OmniActionRegistry(); const execute=vi.fn(async()=>({ok:true as const,message:'saved'})); r.register({id:'task.create',description:'Create task',confirmation:'review',fields:[{key:'title',label:'Title',required:true}],execute}); const result=await r.execute('task.create',{}, {sourceText:'create task',initiatedAt:'2026-12-06T00:00:00.000Z',idempotencyKey:'1',confirmed:false}); expect(result).toEqual({ok:false,message:'Required information is missing.',missing:['Title']}); expect(execute).not.toHaveBeenCalled() })
+ it('requires explicit confirmation for protected actions', async () => { const r=new OmniActionRegistry(); const execute=vi.fn(async()=>({ok:true as const,message:'saved'})); r.register({id:'finance.transaction',description:'Create transaction',confirmation:'explicit',fields:[],execute}); const result=await r.execute('finance.transaction',{}, {sourceText:'spent money',initiatedAt:'2026-12-06T00:00:00.000Z',idempotencyKey:'2',confirmed:false}); expect(result.ok).toBe(false); expect(execute).not.toHaveBeenCalled() })
+ it('rejects duplicate action registrations', () => { const r=new OmniActionRegistry(); const d={id:'help',description:'Help',confirmation:'none' as const,fields:[],execute:async()=>({ok:true as const,message:'ok'})}; r.register(d); expect(()=>r.register(d)).toThrow('already registered') })
+})
