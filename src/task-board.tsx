@@ -43,7 +43,7 @@ export function filterTasksByDateScope(tasks: RecordBase[], scope: TaskDateScope
     const scheduledDate = taskScheduledDate(task)
     const dueDate = taskDueDate(task)
     if (scope === 'Today') return scheduledDate === today
-    if (scope === 'Upcoming') return scheduledDate > today
+    if (scope === 'Upcoming') return scheduledDate > today && !(dueDate && dueDate < today)
     if (scope === 'Overdue') return Boolean(dueDate && dueDate < today) && !['Completed', 'Cancelled', 'Deferred'].includes(normalizeTaskStatus(task.status))
     return true
   }).sort(compareTasksByDueDate)
