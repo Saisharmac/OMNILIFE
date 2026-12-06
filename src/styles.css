@@ -676,9 +676,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   outline-offset:3px!important;
 }
 button{touch-action:manipulation}
-@media(prefers-reduced-motion:reduce),.motion-reduced{
+@media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
+.motion-reduced *, .motion-reduced *::before, .motion-reduced *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 
 
 /* OMNILIFE 5.0 command palette: keyboard-first on desktop, touch-first on Android. */
@@ -729,7 +730,8 @@ button{touch-action:manipulation}
   .command-option{min-height:57px;padding:9px 8px}
   .command-footer{padding:11px 13px calc(12px + env(safe-area-inset-bottom))}
 }
-@media(prefers-reduced-motion:reduce),.motion-reduced{.command-backdrop{animation:none}}
+@media (prefers-reduced-motion: reduce){.command-backdrop{animation:none}}
+.motion-reduced .command-backdrop{animation:none}
 
 
 /* OMNILIFE 5.1 task board: horizontal status lanes with touch-safe task controls. */
