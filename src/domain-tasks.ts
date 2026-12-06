@@ -61,6 +61,8 @@ export interface TaskSummary {
   overdue: number
   scheduledToday: number
   recurringSchedules: number
+  upcoming: number
+  progressDenominator: number
 }
 
 export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
@@ -77,6 +79,14 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
     return Boolean(due && due < today)
   }).length
   const scheduledToday = activeTasks.filter(task => taskScheduledDate(task) === today).length
+  const dueToDate = concrete.filter(task => {
+    if (normalizeTaskStatus(task.status) === 'Cancelled') return false
+    const workDate = taskScheduledDate(task) || taskDueDate(task)
+    return !workDate || workDate <= today
+  })
+  const progressCompleted = dueToDate.filter(task => normalizeTaskStatus(task.status) === 'Completed').length
+  const progressDenominator = dueToDate.length
+  const upcoming = activeTasks.filter(task => taskScheduledDate(task) > today).length
   return {
     completed,
     open: active + deferred,
@@ -84,9 +94,11 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
     deferred,
     cancelled,
     total,
-    percent: total ? Math.round(completed / total * 100) : 0,
+    percent: progressDenominator ? Math.round(progressCompleted / progressDenominator * 100) : 0,
     overdue,
     scheduledToday,
     recurringSchedules: schedules.length,
+    upcoming,
+    progressDenominator,
   }
 }
