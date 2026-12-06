@@ -17,6 +17,7 @@ function registerFinanceTransactionAction():void {
       {key:'amountMinor',label:'Amount in paise',required:true,validate:value=>Number.isSafeInteger(Number(value))&&Number(value)>0?null:'The amount is not a valid paise value.'},
       {key:'accountId',label:'Source account',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a saved source account.'},
       {key:'accountName',label:'Source account name',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'The source account name is required for review.'},
+      {key:'paymentMethod',label:'Payment method',validate:value=>value===undefined||['UPI','NEFT','IMPS','RTGS','Card','Cash','Wallet','Bank transfer'].includes(String(value))?null:'Choose a supported payment method.'},
       {key:'toAccountName',label:'Destination account name',validate:value=>value===undefined||typeof value==='string'?null:'The destination account name is invalid.'},
       {key:'category',label:'Category',required:true,validate:value=>typeof value==='string'&&value.trim()?null:'Choose a category.'},
       {key:'date',label:'Date',required:true,validate:value=>{if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return 'Use a valid local date.';const d=new Date(value+'T12:00:00');return !Number.isNaN(d.getTime())&&`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`===value?null:'Use a valid local date.'}},
@@ -33,6 +34,7 @@ function registerFinanceTransactionAction():void {
       const expectedDestinationName=String(input.toAccountName||'')
       const category=String(input.category)
       const date=String(input.date)
+      const paymentMethod=String(input.paymentMethod||'')
       const sourceText=String(input.sourceText)
       if(Math.round(amount*100)!==amountMinor)return {ok:false,message:'The rupee amount and paise amount do not match.'}
       if(transactionType==='Transfer'&&(!destinationId||destinationId===accountId))return {ok:false,message:'An internal transfer needs two different saved accounts.'}
@@ -62,13 +64,14 @@ function registerFinanceTransactionAction():void {
             accountId:source.id,account:source.title,
             toAccountId:destination?.id||'',toAccount:destination?.title||'',
             category,date,notes:note,
+            ...(paymentMethod?{paymentMethod}:{}),
             source:'omni-approved-natural-language',
             idempotencyKey:context.idempotencyKey
           })
           recordId=saved.id
           const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date,value:{
             operation:'finance_transaction_create',actionType:transactionType,recordId,
-            title,amountMinor,accountId:source.id,toAccountId:destination?.id||null,
+            title,amountMinor,accountId:source.id,toAccountId:destination?.id||null,paymentMethod:paymentMethod||null,
             sourceText,initiatedAt:context.initiatedAt,approvedAt:new Date().toISOString(),
             idempotencyKey:context.idempotencyKey,confirmed:context.confirmed,handler:'finance.transaction.create'
           }})
@@ -107,6 +110,7 @@ export async function executeFinanceAction(draft:FinanceTransactionDraft,confirm
     accountId:draft.accountId,
     accountName:draft.accountName,
     toAccountId:draft.toAccountId,
+    paymentMethod:draft.paymentMethod,
     toAccountName:draft.toAccountName,
     category:draft.category,
     date:draft.date,
