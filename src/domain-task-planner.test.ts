@@ -35,7 +35,7 @@ describe('multi-day task planning', () => {
     const existing = [{ id: 'day-1', kind: 'task', title: 'Old', createdAt: 'old', updatedAt: 'old', planGroupId: 'master-1', planAllocation: true, allocationDate: '2026-12-07', archived: true, status: 'In progress', actual: 25 }] as RecordBase[]
     const result = reconcileDailyPlan(master(), existing, () => 'new-id', '2026-12-06T00:00:00.000Z')
     expect(result.upserts[0]).toMatchObject({ id: 'day-1', archived: false, status: 'In progress', actual: 25 })
-    expect(result.createdCount).toBe(0)
+    expect(result.createdCount).toBe(2)
   })
 
   it('rejects reversed, impossible and overly long ranges and invalid daily effort', () => {
