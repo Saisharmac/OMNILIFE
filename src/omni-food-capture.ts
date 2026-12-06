@@ -23,6 +23,7 @@ function isSingleCountableServing(serving:string,foodQuery:string):boolean {
   let description=match[2].replace(/\([^)]*\)/g,' ').replace(/\s+/g,' ').trim()
   if(/^(?:piece|pieces|pc|pcs|unit|units)\b/.test(description)) return true
   description=description.replace(/^(?:small|medium|large|whole)\s+/,'')
+  if(/^(?:cup|cups|bowl|bowls|glass|glasses|g|kg|mg|mcg|ml|l|gram|grams|kilogram|kilograms|liter|litre|liters|litres|serving|servings|scoop|scoops|tbsp|tsp|tablespoon|tablespoons|teaspoon|teaspoons)\b/.test(description)) return false
   const normalizedDescription=norm(description)
   const descriptionWords=normalizedDescription.split(' ')
   const queryWords=foodQuery.split(' ')
