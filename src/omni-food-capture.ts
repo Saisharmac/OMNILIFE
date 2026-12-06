@@ -1,21 +1,70 @@
 import type { RecordBase } from './db'
-export type FoodCapture = { status:'ready'; food:RecordBase; quantity:number; unit:'pieces'; macros:Record<string,number>; sourceText:string } | { status:'not-found' } | { status:'ambiguous'; matches:string[] } | { status:'quantity-ambiguous'; foodName:string } | { status:'nutrition-incomplete'; foodName:string; missing:string[] } | { status:'serving-ambiguous'; foodName:string; serving:string }
-const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/s$/,'')
-export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture{
- const m=text.trim().match(/^(?:i\s+(?:ate|had|consumed)|ate|had|log|record|add)\s+(?:(\d+(?:\.\d+)?)\s+)?(?:of\s+)?(.+?)[.!?]*$/i)
- if(!m)return {status:'not-found'}
- const rawQuery=m[2].trim(),article=/^(?:a|an|one)\s+/i.test(rawQuery),query=norm(rawQuery.replace(/^(?:a|an|one)\s+/i,'')),quantity=m[1]?Number(m[1]):1
- if(!Number.isFinite(quantity)||quantity<=0||quantity>100||!query)return {status:'not-found'}
- const foods=records.filter(r=>r.kind==='food'&&r.value?.active!==false)
- const found=foods.filter(r=>{const name=norm(r.title);return name===query||name.includes(query)||query.includes(name)})
- if(!found.length)return {status:'not-found'}
- if(found.length>1)return {status:'ambiguous',matches:found.map(x=>x.title)}
- if(!m[1]&&!article&&/s$/i.test(rawQuery)&&!/ss$/i.test(rawQuery))return {status:'quantity-ambiguous',foodName:found[0].title}
- const food=found[0],serving=String(food.serving||'').trim()
- if(!serving||!/piece|pieces|whole|banana|apple|orange|egg|fruit/i.test(serving))return {status:'serving-ambiguous',foodName:food.title,serving:serving||'not specified'}
- const nutrientKeys=['calories','protein','carbs','fat','fiber','sugar']
- const missing=nutrientKeys.filter(k=>food[k]===undefined||food[k]===null||food[k]===''||!Number.isFinite(Number(food[k]))||Number(food[k])<0)
- if(missing.length)return {status:'nutrition-incomplete',foodName:food.title,missing}
- const macros=Object.fromEntries(nutrientKeys.map(k=>[k,Math.round(Number(food[k])*quantity*100)/100]))
- return {status:'ready',food,quantity,unit:'pieces',macros,sourceText:text}
+
+export type FoodCapture =
+  | { status:'ready'; food:RecordBase; quantity:number; unit:'pieces'; macros:Record<string,number>; sourceText:string }
+  | { status:'not-found' }
+  | { status:'ambiguous'; matches:string[] }
+  | { status:'quantity-ambiguous'; foodName:string }
+  | { status:'nutrition-incomplete'; foodName:string; missing:string[] }
+  | { status:'serving-ambiguous'; foodName:string; serving:string }
+
+function singularWord(word:string):string {
+  if(word.length>4 && word.endsWith('ies')) return word.slice(0,-3)+'y'
+  if(word.length>4 && /(?:ch|sh|x|z|ss)es$/.test(word)) return word.slice(0,-2)
+  if(word.length>3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0,-1)
+  return word
+}
+
+const norm=(value:string)=>value.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().split(/\\s+/).filter(Boolean).map(singularWord).join(' ')
+
+function isSingleCountableServing(serving:string,foodQuery:string):boolean {
+  const match=serving.toLowerCase().replace(/,/g,' ').replace(/\\s+/g,' ').trim().match(/^(\\d+(?:\\.\\d+)?)\\s+(.+)$/)
+  if(!match || Number(match[1])!==1) return false
+  let description=match[2].replace(/\\([^)]*\\)/g,' ').replace(/\\s+/g,' ').trim()
+  if(/^(?:piece|pieces|pc|pcs|unit|units)\\b/.test(description)) return true
+  description=description.replace(/^(?:small|medium|large|whole)\\s+/,'')
+  const normalizedDescription=norm(description)
+  return normalizedDescription===foodQuery || normalizedDescription.startsWith(foodQuery+' ')
+}
+
+export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture {
+  const match=text.trim().match(/^(?:i\\s+(?:ate|had|consumed)|ate|had|log|record|add)\\s+(?:(\\d+(?:\\.\\d+)?)\\s+)?(?:of\\s+)?(.+?)[.!?]*$/i)
+  if(!match) return {status:'not-found'}
+
+  const rawQuery=match[2].trim()
+  const article=/^(?:a|an|one)\\s+/i.test(rawQuery)
+  const query=norm(rawQuery.replace(/^(?:a|an|one)\\s+/i,''))
+  const quantity=match[1]?Number(match[1]):1
+  if(!Number.isFinite(quantity)||quantity<=0||quantity>100||!query) return {status:'not-found'}
+
+  const foods=records.filter(record=>record.kind==='food'&&record.value?.active!==false)
+  const found=foods.filter(record=>{
+    const name=norm(record.title)
+    return name===query||name.includes(query)||query.includes(name)
+  })
+  if(!found.length) return {status:'not-found'}
+  if(found.length>1) return {status:'ambiguous',matches:found.map(record=>record.title)}
+
+  const lastWord=rawQuery.toLowerCase().replace(/[^a-z0-9 ]/g,' ').trim().split(/\\s+/).pop()||''
+  if(!match[1]&&!article&&singularWord(lastWord)!==lastWord) {
+    return {status:'quantity-ambiguous',foodName:found[0].title}
+  }
+
+  const food=found[0]
+  const serving=String(food.serving||'').trim()
+  if(!serving||!isSingleCountableServing(serving,query)) {
+    return {status:'serving-ambiguous',foodName:food.title,serving:serving||'not specified'}
+  }
+
+  const nutrientKeys=['calories','protein','carbs','fat','fiber','sugar']
+  const missing=nutrientKeys.filter(key=>
+    food[key]===undefined || food[key]===null || food[key]==='' ||
+    !Number.isFinite(Number(food[key])) || Number(food[key])<0
+  )
+  if(missing.length) return {status:'nutrition-incomplete',foodName:food.title,missing}
+
+  const macros=Object.fromEntries(nutrientKeys.map(key=>[
+    key,Math.round(Number(food[key])*quantity*100)/100
+  ]))
+  return {status:'ready',food,quantity,unit:'pieces',macros,sourceText:text}
 }
