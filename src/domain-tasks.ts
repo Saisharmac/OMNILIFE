@@ -130,8 +130,9 @@ export function summarizeTasks(tasks: TaskLike[], today: string): TaskSummary {
   const dueToday = activeTasks.filter(task => taskDueDate(task) === today).length
   const allocationGroups = new Set(allocations.map(task => String(task.planGroupId || task.masterTaskId || task.parentTaskId || '')))
   const plannedToday = concrete.filter(task => {
-    if (!isTaskActive(task) || taskScheduledDate(task) !== today) return false
+    if (taskScheduledDate(task) !== today) return false
     if (task.planAllocation === true || task.allocationType === 'daily') return true
+    if (!isTaskActive(task)) return false
     const key = String(task.id || '')
     return !allocationGroups.has(key)
   }).length
