@@ -56,7 +56,7 @@ export function reconcileDailyPlan(
     if (date && !activeByDate.has(date)) activeByDate.set(date, row)
   }
   const hasRange = Boolean(master.planStartDate || master.planEndDate)
-  const dates = hasRange ? inclusivePlanDates(String(master.planStartDate || ''), String(master.planEndDate || '')) : []
+  const dates = hasRange && master.planArchived !== true ? inclusivePlanDates(String(master.planStartDate || ''), String(master.planEndDate || '')) : []
   const dailyMinutes = Number(master.dailyMinutes || 0)
   if (hasRange && (!Number.isInteger(dailyMinutes) || dailyMinutes < 1 || dailyMinutes > 1440)) {
     throw new Error('Daily minutes must be a whole number between 1 and 1,440.')
