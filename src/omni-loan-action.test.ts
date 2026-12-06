@@ -22,7 +22,7 @@ describe('OMNI loan action registry integration',()=>{
     expect(result.ok).toBe(true)
     const loans=await allRecords('loan'),audits=(await allRecords('setting')).filter(r=>r.title==='jarvis-action-audit')
     expect(loans).toHaveLength(1)
-    expect(loans[0]).toMatchObject({title:'Personal Loan',principal:500000,outstanding:400000,interest:12,emi:10000,frequency:'Monthly'})
+    expect(loans[0]).toMatchObject({title:'Personal Loan',principal:500000,outstanding:400000,interest:12,emi:10000,lender:'HDFC Bank',frequency:'Monthly'})
     expect(audits).toHaveLength(1)
     expect(audits[0].value).toMatchObject({operation:'finance_loan_create',recordId:loans[0].id,confirmed:true})
   })
