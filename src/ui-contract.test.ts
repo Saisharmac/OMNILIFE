@@ -3,6 +3,8 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
 const appText = readFileSync(new URL('./App.tsx', import.meta.url), 'utf8')
+const stylesText = readFileSync(new URL('./styles.css', import.meta.url), 'utf8')
+const mobileShellStyles = stylesText.slice(stylesText.indexOf('OMNILIFE MOBILE APP SHELL — v4'))
 const source = ts.createSourceFile('App.tsx', appText, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 
 function attributeNames(node: ts.JsxOpeningElement): string[] {
@@ -45,5 +47,28 @@ describe('interactive UI contract', () => {
       }
     })
     expect(missing, 'Controls without change handlers: ' + missing.join(', ')).toEqual([])
+  })
+})
+
+
+describe('mobile app shell and Android navigation contract', () => {
+  it('keeps the application shell fixed and confines scrolling to the active screen', () => {
+    expect(mobileShellStyles).toContain('position:fixed!important')
+    expect(mobileShellStyles).toContain('overflow-y:auto!important')
+    expect(mobileShellStyles).toContain('grid-template-columns:repeat(6,minmax(0,1fr))')
+    expect(mobileShellStyles).toContain('env(safe-area-inset-bottom)')
+  })
+
+  it('intercepts OS/browser Back and restores in-app screens before Home', () => {
+    expect(appText).toContain("window.addEventListener('popstate',onPopState)")
+    expect(appText).toContain('window.history.pushState')
+    expect(appText).toContain('backActionRef.current()')
+    expect(appText).toContain("You're already at Home. OMNILIFE is still open.")
+    expect((appText.match(/setPage\(/g) || []).length).toBe(2)
+  })
+
+  it('exposes the primary tabs as accessible navigation controls', () => {
+    expect(appText).toContain('aria-label="Primary navigation"')
+    expect(appText).toContain("aria-current={active?'page':undefined}")
   })
 })

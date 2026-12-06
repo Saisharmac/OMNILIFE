@@ -1,8 +1,8 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from './App'
-import './styles.css'
 import './vr-motion.css'
+import './styles.css'
 
 type BoundaryState = { error: Error | null }
 class AppBoundary extends React.Component<React.PropsWithChildren, BoundaryState> {
