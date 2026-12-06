@@ -17,6 +17,10 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [listening,setListening]=useState(false)
   const [speaking,setSpeaking]=useState(false)
   const [voiceError,setVoiceError]=useState('')
+  const [voiceLanguage,setVoiceLanguage]=useState('en-IN')
+  const [voiceRate,setVoiceRate]=useState(1)
+  const [voiceURI,setVoiceURI]=useState('')
+  const [availableVoices,setAvailableVoices]=useState<SpeechSynthesisVoice[]>([])
   const [messages,setMessages]=useState<{role:'jarvis'|'you';text:string}[]>([{role:'jarvis',text:'I am online. We can plan tomorrow, review your commitments, or check in on today. What would you like to do?'}])
   const [draft,setDraft]=useState<DraftTask[]>([])
   const [draftSource,setDraftSource]=useState('local')
@@ -44,6 +48,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const briefingDismissed=records.some(r=>r.kind==='setting'&&r.title===`jarvis-briefing-dismissed-${today}`)
 
   useEffect(()=>{active.current=true;return()=>{active.current=false;recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
+  useEffect(()=>{if(!('speechSynthesis'in window))return;const synth=window.speechSynthesis;const refresh=()=>setAvailableVoices(synth.getVoices());refresh();synth.addEventListener('voiceschanged',refresh);return()=>synth.removeEventListener('voiceschanged',refresh)},[])
+  useEffect(()=>{if(!ready)return;const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{};setVoiceLanguage(String(pref.voiceLanguage||'en-IN'));setVoiceRate(Math.min(1.5,Math.max(0.7,Number(pref.voiceRate)||1)));setVoiceURI(String(pref.voiceURI||''))},[ready])
   useEffect(()=>{if(!ready)return;const audit=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-action-audit').sort((a,b)=>String(b.value?.approvedAt||b.createdAt).localeCompare(String(a.value?.approvedAt||a.createdAt)))[0];if(audit)setLastActionAudit(audit);const history=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-message').sort((a,b)=>String(a.value?.createdAt||a.createdAt).localeCompare(String(b.value?.createdAt||b.createdAt))).slice(-30).map(r=>({role:r.value?.role==='you'?'you' as const:'jarvis' as const,text:String(r.value?.text||'')}));if(history.length)setMessages(history)},[ready])
   useEffect(()=>{
     let stopped=false
@@ -90,7 +96,9 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     if(!('speechSynthesis'in window)){setVoiceError('Speech playback is not supported in this browser.');return}
     window.speechSynthesis.cancel()
     const utterance=new SpeechSynthesisUtterance(text)
-    utterance.rate=1;utterance.pitch=1
+    utterance.rate=voiceRate;utterance.pitch=1;utterance.lang=voiceLanguage
+    const selectedVoice=availableVoices.find(v=>v.voiceURI===voiceURI)||availableVoices.find(v=>v.lang.toLowerCase()===voiceLanguage.toLowerCase())
+    if(selectedVoice)utterance.voice=selectedVoice
     utterance.onstart=()=>setSpeaking(true)
     utterance.onend=()=>setSpeaking(false)
     utterance.onerror=()=>setSpeaking(false)
@@ -103,7 +111,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     try{
       recognition.current?.abort()
       const instance=new Speech() as SpeechRecognitionLike
-      instance.lang='en-IN';instance.interimResults=false;instance.continuous=false
+      instance.lang=voiceLanguage;instance.interimResults=false;instance.continuous=false
       instance.onresult=(event:any)=>{const transcript=String(event.results?.[0]?.[0]?.transcript||'').trim();if(transcript){setInput(transcript);setAiConsent(false);void handle(transcript)}}
       instance.onerror=(event:any)=>{setListening(false);setVoiceError(event.error==='not-allowed'?'Microphone permission was denied. Allow microphone access in browser site settings, then try again.':`Voice input stopped: ${event.error||'unknown error'}`)}
       instance.onend=()=>setListening(false)
@@ -131,8 +139,9 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       await persistMessage('jarvis',response);say(response);return
     }
     if(/^(add|create) task\b/i.test(lower)){
-      const title=clean(text.replace(/^(add|create) task\s*/i,'').replace(/^(for )?(today|tomorrow)\s*/i,''))
-      if(title){setDraft([{title,date:/\btoday\b/i.test(text)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}]);setDraftSource('local command');const response='I prepared a task proposal. Review it and approve before I save it.';await persistMessage('jarvis',response);say(response);return}
+      const segments=text.split(/\bthen\b/i).map(clean).filter(Boolean)
+      const tasks=segments.map(segment=>{const title=clean(segment.replace(/^(and )?(add|create) task\s*/i,'').replace(/^(for )?(today|tomorrow)\s*/i,''));return{title,date:/\btoday\b/i.test(segment)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}}).filter(item=>item.title.length>1).slice(0,12)
+      if(tasks.length){setDraft(tasks);setDraftSource('local command chain');const response='I prepared '+tasks.length+' task proposal(s) from your command. Review the batch and approve before I save anything.';await persistMessage('jarvis',response);say(response);return}
     }
     if(/^remember( that)?\s+/i.test(text)){
       const memory=clean(text.replace(/^remember( that)?\s+/i,''))
@@ -249,7 +258,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   return <div>
     <section style={localStyle}>
       <div style={{display:'flex',justifyContent:'space-between',gap:12,alignItems:'center',flexWrap:'wrap'}}>
-        <div><div className="eyebrow cyan">V11 · PERSONAL INTELLIGENCE</div><h2 style={{margin:'5px 0'}}>JARVIS <span style={{color:'#38bdf8'}}>ONLINE</span></h2><p className="muted-note" style={{margin:0}}>Voice-first command centre · local records · approval before changes</p></div>
+        <div><div className="eyebrow cyan">OMNILIFE JARVIS · PERSONAL INTELLIGENCE</div><h2 style={{margin:'5px 0'}}>JARVIS <span style={{color:'#38bdf8'}}>ONLINE</span></h2><p className="muted-note" style={{margin:0}}>Voice-first command centre · local records · approval before changes</p></div>
         <div style={{display:'flex',gap:8,alignItems:'center'}}><span className="status"><span/>LOCAL</span><Bot size={30} color="#38bdf8"/></div>
       </div>
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:16}}>
@@ -275,6 +284,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     <section className="panel"><div className="panel-title"><div><h3>Local JARVIS memory</h3><p>Save useful preferences or context on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>setMemoryDraft(clean(memoryInput))}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>Proposed memory</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>Approve and remember</button><button className="secondary-btn" onClick={()=>setMemoryDraft('')}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.slice(0,6).map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
     {lastActionAudit?.value?.operation==='create_tasks'&&Array.isArray(lastActionAudit.value.taskIds)&&<section className="panel"><div className="panel-title"><div><h3>JARVIS action receipt</h3><p>Last approved task batch · {lastActionAudit.value.titles?.length||lastActionAudit.value.taskIds.length} task(s)</p></div></div><p className="muted-note">Created locally on {new Date(lastActionAudit.value.approvedAt||lastActionAudit.createdAt).toLocaleString()}. Undo is available only while the tasks remain unchanged and not started.</p><button className="secondary-btn" onClick={()=>void undoLastAction()}><ShieldCheck size={15}/> Undo last task batch</button></section>}
     {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. JARVIS will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
+    <section className="panel"><div className="panel-title"><div><h3>Voice settings</h3><p>Speech language and playback preferences are stored locally. Device voice availability varies by browser.</p></div></div><div className="setting-row"><div><b>Voice language</b><small>Used for speech recognition and spoken replies.</small></div><select value={voiceLanguage} onChange={e=>{setVoiceLanguage(e.target.value);void savePreference('voiceLanguage',e.target.value)}}><option value="en-IN">English (India)</option><option value="te-IN">Telugu</option><option value="hi-IN">Hindi</option><option value="en-US">English (US)</option></select></div><div className="setting-row"><div><b>Spoken reply speed</b><small>{voiceRate.toFixed(1)}× playback rate</small></div><input type="range" min="0.7" max="1.5" step="0.1" value={voiceRate} onChange={e=>setVoiceRate(Number(e.target.value))} onMouseUp={()=>void savePreference('voiceRate',voiceRate)} onTouchEnd={()=>void savePreference('voiceRate',voiceRate)}/></div><div className="setting-row"><div><b>Device voice</b><small>{availableVoices.length} voices available</small></div><select value={voiceURI} onChange={e=>{setVoiceURI(e.target.value);void savePreference('voiceURI',e.target.value)}}><option value="">Automatic</option>{availableVoices.map(v=><option key={v.voiceURI} value={v.voiceURI}>{v.name} · {v.lang}</option>)}</select></div><button className="secondary-btn" onClick={()=>say('Voice settings saved. JARVIS is ready.')}><Volume2 size={15}/> Test voice</button></section>
     <section className="panel"><div className="panel-title"><div><h3>Proactive check-ins</h3><p>Randomised prompts while this app is open and active. Browser background delivery is not guaranteed.</p></div></div>
       <div className="setting-row"><div><b>JARVIS check-ins</b><small>Ask about open tasks and habits during the day.</small></div><input type="checkbox" checked={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.proactiveEnabled!==false} onChange={e=>void savePreference('proactiveEnabled',e.target.checked)}/></div>
       <div className="setting-row"><div><b>Quiet window</b><small>Start and end hours (24-hour local time).</small></div><div style={{display:'flex',gap:6}}><input aria-label="Check-in start hour" type="number" min="0" max="23" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowStart??9} onBlur={e=>void savePreference('windowStart',Math.min(23,Math.max(0,Number(e.target.value)||0)))}/><input aria-label="Check-in end hour" type="number" min="1" max="24" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowEnd??21} onBlur={e=>void savePreference('windowEnd',Math.min(24,Math.max(1,Number(e.target.value)||21)))}/></div></div>
