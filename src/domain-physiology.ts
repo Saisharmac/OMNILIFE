@@ -22,7 +22,7 @@ const clamp=(v:number,min=0,max=100)=>Math.max(min,Math.min(max,Number.isFinite(
 const num=(v:any)=>Number.isFinite(Number(v))?Number(v):0
 const hoursSince=(iso?:string,now=Date.now())=>iso?Math.max(0,(now-new Date(iso).getTime())/3600000):0
 
-export function calculateRecoverySnapshot(sessions:PhysiologySession[],foods:NutritionEntry[],supplements:SupplementEntry[],weightKg=0,now=new Date()){
+export function calculateRecoverySnapshot(sessions:PhysiologySession[],foods:NutritionEntry[],supplements:SupplementEntry[],weightKg=0,now=new Date(),wellness?:{sleepHours?:number;sleepQuality?:number;soreness?:number;energy?:number}){
   const nowMs=now.getTime()
   const recent=sessions.map(s=>{
     const v=s.value||{},hours=hoursSince(s.createdAt,nowMs),type=String(v.trainingType||'Resistance')
@@ -55,7 +55,13 @@ export function calculateRecoverySnapshot(sessions:PhysiologySession[],foods:Nut
   const mpsWindow=recent.some(x=>x.type==='Resistance'&&x.hours<=48)
   const mpsPhase=mpsWindow?(resistanceAge<=3?'Early post-training':resistanceAge<=24?'Elevated response window':'Later recovery window'):'No recent resistance-session window detected'
   const recoveryProgress=recent.length?clamp(100-acuteStress+nutritionSupport*0.18):100
-  const readiness=clamp(100-acuteStress*0.62-cnsFatigue*0.2+nutritionSupport*0.18)
+  const sleepScore=wellness?.sleepHours!=null?clamp(num(wellness.sleepHours)/8*100):null
+  const qualityScore=wellness?.sleepQuality!=null?clamp(num(wellness.sleepQuality)*10):null
+  const sorenessScore=wellness?.soreness!=null?clamp(100-num(wellness.soreness)*10):null
+  const energyScore=wellness?.energy!=null?clamp(num(wellness.energy)*10):null
+  const subjectiveSignals=[sleepScore,qualityScore,sorenessScore,energyScore].filter((x):x is number=>x!==null)
+  const subjectiveRecovery=subjectiveSignals.length?subjectiveSignals.reduce((a,b)=>a+b,0)/subjectiveSignals.length:null
+  const readiness=clamp(100-acuteStress*0.5-cnsFatigue*0.16+nutritionSupport*0.12+(subjectiveRecovery===null?0:(subjectiveRecovery-50)*0.32))
   const pathways=[
     {name:'AMPK / energy sensing',context:recent.some(x=>['Cardio','Endurance'].includes(x.type))?'Endurance work can increase cellular energy-sensing signals; not measured here.':'No endurance-specific stimulus recorded recently.'},
     {name:'mTOR / protein synthesis signalling',context:mpsWindow?'Resistance training can stimulate muscle protein synthesis; adequate dietary protein supports the process. This is a timing context, not a measured MPS rate.':'No recent resistance stimulus inside the illustrative 48-hour window.'},
@@ -63,5 +69,5 @@ export function calculateRecoverySnapshot(sessions:PhysiologySession[],foods:Nut
     {name:'SOD / catalase antioxidant systems',context:'Exercise adaptation can involve endogenous antioxidant enzymes; this tracker does not quantify enzyme activity.'},
     {name:'Mitochondrial / capillary remodeling',context:cardioAge>0?'Repeated endurance training over weeks can support remodeling; one session cannot quantify this adaptation.':'Log repeated endurance sessions to build a training history.'}
   ]
-  return {acuteStress:Math.round(acuteStress),mechanicalTension:Math.round(mechanicalTension),glycogenDemand:Math.round(glycogenDemand),cnsFatigue:Math.round(cnsFatigue),muscleGroups,protein:Math.round(protein),carbs:Math.round(carbs),calories:Math.round(calories),waterMl:Math.round(waterMl),creatineLogged,nutritionSupport,recoveryProgress:Math.round(recoveryProgress),readiness:Math.round(readiness),mpsPhase,resistanceHoursSince:resistanceAge,cardioHoursSince:cardioAge,pathways,sessionCount:recent.length,modelLabel:'Heuristic estimate · not a physiological measurement'}
+  return {acuteStress:Math.round(acuteStress),mechanicalTension:Math.round(mechanicalTension),glycogenDemand:Math.round(glycogenDemand),cnsFatigue:Math.round(cnsFatigue),muscleGroups,protein:Math.round(protein),carbs:Math.round(carbs),calories:Math.round(calories),waterMl:Math.round(waterMl),creatineLogged,nutritionSupport,recoveryProgress:Math.round(recoveryProgress),readiness:Math.round(readiness),sleepScore:sleepScore===null?null:Math.round(sleepScore),subjectiveRecovery:subjectiveRecovery===null?null:Math.round(subjectiveRecovery),mpsPhase,resistanceHoursSince:resistanceAge,cardioHoursSince:cardioAge,pathways,sessionCount:recent.length,modelLabel:'Heuristic estimate · not a physiological measurement'}
 }

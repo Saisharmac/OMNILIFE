@@ -26,6 +26,13 @@ describe('training recovery estimate',()=>{
   expect(result.creatineLogged).toBe(true)
   expect(result.nutritionSupport).toBeGreaterThan(0)
  })
+ it('uses optional self-reported sleep, soreness and energy in readiness without changing logged training data',()=>{
+  const rested=calculateRecoverySnapshot([],[],[],70,now,{sleepHours:8,sleepQuality:5,soreness:0,energy:5})
+  const tired=calculateRecoverySnapshot([],[],[],70,now,{sleepHours:4,sleepQuality:1,soreness:8,energy:1})
+  expect(rested.readiness).toBeGreaterThan(tired.readiness)
+  expect(rested.sleepScore).toBe(100)
+  expect(tired.subjectiveRecovery).toBeLessThan(rested.subjectiveRecovery||0)
+ })
  it('clamps high stress and readiness outputs to display-safe bounds',()=>{
   const sessions=Array.from({length:8},(_,i)=>({createdAt:'2026-12-06T11:00:00.000Z',value:{trainingType:'Resistance',muscleGroups:['Back'],sets:30,reps:30,weightKg:250,rpe:10,durationMinutes:300}}))
   const result=calculateRecoverySnapshot(sessions,[],[],75,now)

@@ -1,14 +1,18 @@
 # Changelog
 
+## 25.0.0 — Recovery journal & seven-day trend
+- Added local daily self-report for sleep duration, sleep quality, soreness and energy.
+- Readiness estimate now incorporates optional user-reported recovery signals.
+- Added a seven-day readiness/stress trend using each day's recorded food, water, supplement and preceding training data.
+- Missing self-reports remain missing; no sensor values or inferred sleep are fabricated.
+- Added unit coverage for self-report weighting.
+- No IndexedDB schema migration; app version 25.0.0 and service-worker cache v31.
+
 ## 24.0.0 — Destruction vs. Construction recovery model
-- Added a transparent, deterministic training-load model using logged duration, RPE, sets/reps/load, exercise type and muscle groups.
-- Added estimated acute training stress, mechanical-tension proxy, glycogen-demand proxy, CNS-fatigue proxy and per-muscle-group load/recovery indicators.
-- Added recovery/readiness trend estimate and an illustrative post-resistance response window.
-- Cross-links same-day logged protein, carbohydrates, calories, water and completed creatine supplement entries.
-- Added explanatory AMPK/mTOR, creatine kinase, SOD/catalase and endurance-remodelling context.
-- All outputs are explicitly labelled heuristic estimates; no actual micro-trauma, MPS rate, enzyme level, hormone, blood marker or clinical readiness is measured.
-- Added deterministic unit tests for baseline, training stress, cross-links and bounds.
-- No IndexedDB schema migration; app version 24.0.0 and service-worker cache v30.
+- Added transparent training-load heuristics, muscle-group estimates, MPS context window and nutrition/supplement cross-links.
+- Added pathway explanations and deterministic model tests.
+- No biomarkers are measured; outputs are labelled estimates.
+- No schema migration; updated service-worker cache to v30.
 
 ## 23.0.0 — Exercise & training log
 - Added structured resistance, cardio, endurance, mobility, sport and recovery session logging.
