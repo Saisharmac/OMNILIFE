@@ -27,7 +27,7 @@ export function parseTaskIntent(raw:string,today:string,tomorrow:string): Parsed
  title=title.replace(/\b(?:urgent|high|medium|low)[ -]?priority\b/ig,' ').replace(/\bpriority\s+(?:urgent|high|medium|low)\b/ig,' ')
  if(timeMatch)title=title.replace(timeMatch[0],' ')
  if(durationMatch)title=title.replace(durationMatch[0],' ')
- title=title.replace(/\b(?:task|deadline|starting|start|in the morning|in morning)\b/ig,' ').replace(/[,.!?;:]+/g,' ').replace(/\s+/g,' ').trim()
+ title=title.replace(/\b(?:as\s+deadline|today|tomorrow|task|deadline|starting|start|in the morning|in morning)\b/ig,' ').replace(/[,.!?;:]+/g,' ').replace(/\s+/g,' ').trim()
  if(!title||title.length<2)return null
  return {title,date:date.date,priority:priority[0].toUpperCase()+priority.slice(1) as ParsedTaskIntent['priority'],time,durationMinutes}
 }
