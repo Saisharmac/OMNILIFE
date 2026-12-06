@@ -10,7 +10,7 @@ export type FoodCapture =
 
 function singularWord(word:string):string {
   if(word.length>4 && word.endsWith('ies')) return word.slice(0,-3)+'y'
-  if(word.length>4 && /(?:ch|sh|x|z|ss)es$/.test(word)) return word.slice(0,-2)
+  if(word.length>4 && /(?:ch|sh|x|z|ss|o)es$/.test(word)) return word.slice(0,-2)
   if(word.length>3 && word.endsWith('s') && !word.endsWith('ss')) return word.slice(0,-1)
   return word
 }
@@ -24,7 +24,7 @@ function isSingleCountableServing(serving:string,foodQuery:string):boolean {
   if(/^(?:piece|pieces|pc|pcs|unit|units)\b/.test(description)) return true
   description=description.replace(/^(?:small|medium|large|whole)\s+/,'')
   const normalizedDescription=norm(description)
-  return normalizedDescription===foodQuery || normalizedDescription.startsWith(foodQuery+' ')
+  const descriptionWords=normalizedDescription.split(' ')\n  const queryWords=foodQuery.split(' ')\n  return descriptionWords[descriptionWords.length-1]===queryWords[queryWords.length-1]
 }
 
 export function resolveFoodCapture(records:RecordBase[],text:string):FoodCapture {
