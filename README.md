@@ -130,7 +130,7 @@ For this repository, the published URL is:
 
 ## Privacy and data safety
 
-- No login, backend, cloud sync, advertising SDK, analytics tracker or API key is required.
+- No login, backend, cloud sync, advertising SDK or analytics tracker is required. Core features need no API key; the optional AI Food Scanner requires a Gemini API key configured locally in Nutrition.
 - Personal records are not uploaded to GitHub. GitHub hosts the static app files.
 - IndexedDB is **not encrypted by default**.
 - Clearing browser/site data, uninstalling the PWA or losing the device may erase local records. Export backups regularly and keep a private copy.
