@@ -18,7 +18,7 @@ export type LoanCapture=
   | {status:'ready';draft:LoanDraft}
 
 function amountValue(text:string):number|null{
-  const match=text.match(/(?:₹|\b(?:rs\.?|inr)\s*)?([\d,]+(?:\.\d{1,2})?)\s*(crores?|cr|lakhs?|lacs?|lac|l|k)?/i)
+  const match=text.trim().match(/^(?:₹|\b(?:rs\.?|inr)\s*)?(\d[\d,]*(?:\.\d{1,2})?)\s*(crores?|cr|lakhs?|lacs?|lac|l|k)?/i)
   if(!match)return null
   let amount=Number(match[1].replace(/,/g,''))
   const unit=String(match[2]||'').toLowerCase()
@@ -28,13 +28,13 @@ function amountValue(text:string):number|null{
   if(!Number.isFinite(amount)||amount<=0||!Number.isSafeInteger(Math.round(amount*100)))return null
   return Math.round(amount*100)/100
 }
-function captureAmount(text:string,patterns:RegExp[]):number|null{
-  for(const pattern of patterns){
-    const found=text.match(pattern)
-    if(found?.[1]){
-      const value=amountValue(found[1])
-      if(value!==null)return value
-    }
+function captureAmount(text:string,labels:RegExp[]):number|null{
+  for(const label of labels){
+    const match=label.exec(text)
+    if(!match||match.index===undefined)continue
+    const rest=text.slice(match.index+match[0].length).trim().replace(/^(?:of|is|:|amount)\s*/i,'')
+    const value=amountValue(rest)
+    if(value!==null)return value
   }
   return null
 }
@@ -53,16 +53,16 @@ export function parseLoanIntent(_records:RecordBase[],text:string):LoanCapture{
   const action=/\b(?:add|create|record|register|track|log|took|taken|borrowed|got)\b/.test(lower)
   if(!action||! /\bloan\b/.test(lower))return {status:'not-loan'}
   const principal=captureAmount(text,[
-    /\b(?:original\s+)?principal\s*(?:of|is|:)?\s*([^,;]+?)(?=\s+(?:outstanding|remaining|interest|rate|emi|monthly payment|from|with|lender|frequency)\b|[,;.]|$)/i,
-    /\bloan amount\s*(?:of|is|:)?\s*([^,;]+?)(?=\s+(?:outstanding|remaining|interest|rate|emi|monthly payment|from|with|lender|frequency)\b|[,;.]|$)/i,
-    /\bloan\s+of\s+([^,;]+?)(?=\s+(?:outstanding|remaining|interest|rate|emi|monthly payment|from|with|lender|frequency)\b|[,;.]|$)/i
+    /\b(?:original\s+)?principal\b/i,
+    /\bloan\s+amount\b/i,
+    /\bloan\s+of\b/i
   ])
   const outstanding=captureAmount(text,[
-    /\b(?:outstanding(?:\s+balance)?|remaining(?:\s+balance)?)\s*(?:of|is|:)?\s*([^,;]+?)(?=\s+(?:principal|interest|rate|emi|monthly payment|from|with|lender|frequency)\b|[,;.]|$)/i
+    /\b(?:outstanding(?:\s+balance)?|remaining(?:\s+balance)?)\b/i
   ])
   const emi=captureAmount(text,[
-    /\bemi\s*(?:of|is|:)?\s*([^,;]+?)(?=\s+(?:principal|original|outstanding|remaining|interest|rate|from|with|lender|frequency)\b|[,;.]|$)/i,
-    /\bmonthly payment\s*(?:of|is|:)?\s*([^,;]+?)(?=\s+(?:principal|original|outstanding|remaining|interest|rate|from|with|lender|frequency)\b|[,;.]|$)/i
+    /\bemi\b/i,
+    /\bmonthly\s+payment\b/i
   ])
   const rateMatch=text.match(/\b(?:interest(?:\s+rate)?|annual\s+rate)\s*(?:of|is|:)?\s*(\d+(?:\.\d+)?)\s*%/i)
   const interest=rateMatch?Number(rateMatch[1]):null
