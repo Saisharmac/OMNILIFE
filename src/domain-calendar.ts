@@ -117,3 +117,43 @@ export function recurrenceDates(startDate: string, recurrence: string, throughDa
   }
   return dates
 }
+
+/** Return recurrence dates in an inclusive window, preserving the original weekday/time anchor. */
+export function recurrenceDatesBetween(startDate: string, recurrence: string, fromDate: string, throughDate: string, limit = 5000, weeklyDay?: number): string[] {
+  if (!startDate || !fromDate || !throughDate || throughDate < fromDate || recurrence === 'None') return []
+  if (!['Daily', 'Weekly', 'Monthly', 'Yearly'].includes(recurrence)) return []
+  const cursor = new Date(startDate + 'T12:00:00')
+  const from = new Date(fromDate + 'T12:00:00')
+  const to = new Date(throughDate + 'T12:00:00')
+  if (![cursor, from, to].every(value => Number.isFinite(value.getTime()))) return []
+  const anchorDay = cursor.getDate()
+  const toISO = (date: Date) => date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0')
+  const advance = () => {
+    if (recurrence === 'Daily') cursor.setDate(cursor.getDate() + 1)
+    else if (recurrence === 'Weekly') cursor.setDate(cursor.getDate() + 7)
+    else if (recurrence === 'Monthly') {
+      cursor.setDate(1)
+      cursor.setMonth(cursor.getMonth() + 1)
+      cursor.setDate(Math.min(anchorDay, new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate()))
+    } else {
+      const month = cursor.getMonth()
+      cursor.setFullYear(cursor.getFullYear() + 1)
+      if (cursor.getMonth() !== month) cursor.setDate(0)
+    }
+  }
+  if (recurrence === 'Weekly' && Number.isInteger(weeklyDay) && weeklyDay! >= 0 && weeklyDay! <= 6) {
+    cursor.setDate(cursor.getDate() + 1)
+    while (cursor.getDay() !== weeklyDay) cursor.setDate(cursor.getDate() + 1)
+  } else advance()
+  let skipped = 0
+  while (toISO(cursor) < fromDate && skipped < 100000) {
+    advance()
+    skipped++
+  }
+  const dates: string[] = []
+  while (toISO(cursor) <= throughDate && dates.length < limit) {
+    dates.push(toISO(cursor))
+    advance()
+  }
+  return dates
+}
