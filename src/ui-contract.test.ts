@@ -103,3 +103,13 @@ describe('OMNILIFE Smart Inbox UI',()=>{
   expect(stylesText).toContain('.smart-inbox{')
  })
 })
+
+describe('OMNILIFE weekly review UI',()=>{
+ it('registers the weekly review page and mounts the local summary panel',()=>{
+  expect(appText).toContain("weekly:'Weekly Review'")
+  expect(appText).toContain('<WeeklyReviewPanel')
+  expect(appText).toContain("page!=='weekly'")
+  expect(appText).toContain("title:'Weekly Review'")
+  expect(stylesText).toContain('.weekly-review{')
+ })
+})

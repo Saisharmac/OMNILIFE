@@ -13,6 +13,7 @@ export type AppPage =
   | 'habits'
   | 'templates'
   | 'inbox'
+  | 'weekly'
 
 /** Append an in-app destination without creating duplicate adjacent history entries. */
 export function pushAppPage(stack: AppPage[], destination: AppPage): AppPage[] {
