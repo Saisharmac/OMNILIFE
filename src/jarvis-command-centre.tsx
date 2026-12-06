@@ -21,6 +21,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [draft,setDraft]=useState<DraftTask[]>([])
   const [checkIn,setCheckIn]=useState<RecordBase|null>(null)
   const [checkInAnswer,setCheckInAnswer]=useState('')
+  const [aiConsent,setAiConsent]=useState(false)
+  const [aiBusy,setAiBusy]=useState(false)
   const recognition=useRef<SpeechRecognitionLike|null>(null)
   const nextCheckAt=useRef(0)
   const active=useRef(true)
@@ -30,6 +32,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const habits=useMemo(()=>records.filter(r=>r.kind==='setting'&&r.title==='habit-definition'&&r.value?.active!==false),[records])
 
   useEffect(()=>{active.current=true;return()=>{active.current=false;recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
+  useEffect(()=>{if(!ready)return;const history=records.filter(r=>r.kind==='setting'&&r.title==='jarvis-message').sort((a,b)=>String(a.value?.createdAt||a.createdAt).localeCompare(String(b.value?.createdAt||b.createdAt))).slice(-30).map(r=>({role:r.value?.role==='you'?'you' as const:'jarvis' as const,text:String(r.value?.text||'')}));if(history.length)setMessages(history)},[ready])
   useEffect(()=>{
     let stopped=false
     const evaluate=async()=>{
@@ -39,12 +42,19 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const hour=new Date().getHours()
       const start=Number(pref.windowStart??9),end=Number(pref.windowEnd??21)
       if(hour<start||hour>=end)return
+      const snooze=records.find(r=>r.kind==='setting'&&r.title==='jarvis-checkin-snooze')?.value?.until
+      if(snooze&&Date.now()<new Date(snooze).getTime())return
+      const planPromptKey=`jarvis-plan-prompt-${tomorrow()}`
+      if(hour>=19&&hour<21&&!records.some(r=>r.kind==='setting'&&r.title===planPromptKey)){
+        const now=new Date().toISOString()
+        setCheckIn({id:planPromptKey,kind:'setting',title:'Prepare tomorrow’s plan',value:{planPrompt:true},createdAt:now,updatedAt:now} as RecordBase)
+        await addRecord({kind:'setting',title:planPromptKey,date:today,value:{shownAt:now}})
+        return
+      }
       const key='jarvis-next-checkin'
       const saved=records.find(r=>r.kind==='setting'&&r.title===key)
       const due=Math.max(Number(saved?.value?.at||0),nextCheckAt.current)
       if(due&&Date.now()<due)return
-      const snooze=records.find(r=>r.kind==='setting'&&r.title==='jarvis-checkin-snooze')?.value?.until
-      if(snooze&&Date.now()<new Date(snooze).getTime())return
       const candidates=openTasks.filter(t=>t.date===today||t.date===tomorrow()).slice(0,12)
       const dayHabits=habits.filter(h=>!records.some(r=>r.kind==='setting'&&r.title===`habit-log-${h.id}-${today}`&&r.value?.completed))
       const pick=candidates[0]||null
@@ -63,7 +73,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener('visibilitychange',resume)}
   },[records,checkIn,today,openTasks,habits])
 
-  useEffect(()=>{if(checkIn)onNotice(`JARVIS check-in: Did you complete “${checkIn.title}”? Open the JARVIS workspace to respond.`)},[checkIn?.id])
+  useEffect(()=>{if(checkIn)onNotice(checkIn.value?.planPrompt?'JARVIS is ready to plan tomorrow. Open the JARVIS workspace.':`JARVIS check-in: Did you complete “${checkIn.title}”? Open the JARVIS workspace to respond.`)},[checkIn?.id])
   function say(text:string){
     if(!('speechSynthesis'in window)){setVoiceError('Speech playback is not supported in this browser.');return}
     window.speechSynthesis.cancel()
@@ -104,7 +114,8 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     if(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan|what.*tomorrow/i.test(lower)){
       const list=parseTasks(text.replace(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan/ig,''))
       setDraft(list)
-      const response=list.length?`I drafted ${list.length} item(s) for tomorrow. Review them below; nothing is saved until you approve.`:`Let's build tomorrow's plan. Tell me the tasks and activities you want to complete, separated by commas. I will prepare a draft for your approval.`
+      const habitNames=habits.map(h=>String(h.value?.name||'')).filter(Boolean)
+      const response=list.length?`I drafted ${list.length} item(s) for tomorrow. Review them below; nothing is saved until you approve. Your tracked habits include ${habitNames.length?habitNames.join(', '):'none yet'}; mention any habits or activities you want to include.`:`Let's build tomorrow's plan. Tell me your work tasks, appointments, activities, workouts and habits, separated by commas. I will prepare a draft for your approval. Your current tracked habits: ${habitNames.length?habitNames.join(', '):'none yet'}.`
       await persistMessage('jarvis',response);say(response);return
     }
     if(/what.*(tasks|plan|schedule).*(today)|today.*(tasks|plan|schedule)/i.test(lower)){
@@ -124,6 +135,26 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     await persistMessage('jarvis',response);say(response)
   }
   async function send(){const text=input;setInput('');await handle(text)}
+  async function askGemini(){
+    const text=input.trim();if(!text||aiBusy)return
+    if(!aiConsent){setVoiceError('Approve the one-message Gemini disclosure before sending.');return}
+    const config=records.find(r=>r.kind==='setting'&&r.title==='nutrition-ai-key')?.value||{}
+    const key=String(config.key||'').trim()
+    if(!key){setVoiceError('No local Gemini key found. Add it in Nutrition → Food Intelligence Studio.');setAiConsent(false);return}
+    const model=String(config.model||'gemini-2.5-flash')
+    setInput('');setAiBusy(true);setVoiceError('')
+    await persistMessage('you',text)
+    try{
+      const prompt='You are JARVIS, a helpful personal productivity assistant. Respond naturally and concisely. You may help the user reason, plan, organise and reflect. Do not claim to have changed app records or performed external actions. If a change is requested, describe a proposed action and tell the user to use the local approval workflow. Do not provide medical diagnoses or personalised investment recommendations. User message: '+text
+      const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{temperature:0.45,maxOutputTokens:700}})})
+      const payload=await response.json()
+      if(!response.ok)throw new Error(payload.error?.message||'Gemini request failed.')
+      const answer=payload.candidates?.[0]?.content?.parts?.map((p:any)=>p.text||'').join('\n').trim()
+      if(!answer)throw new Error('Gemini returned an empty response.')
+      await persistMessage('jarvis',answer);say(answer)
+    }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
+    finally{setAiBusy(false);setAiConsent(false)}
+  }
   async function approvePlan(){
     if(!draft.length)return
     for(const item of draft)await addRecord({kind:'task',title:item.title,date:item.date,status:'Not started',priority:item.priority,category:'Personal',source:'jarvis-approved-plan'})
@@ -133,6 +164,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   }
   async function answerCheckIn(answer:string){
     if(!checkIn)return
+    if(checkIn.value?.planPrompt){setCheckIn(null);setInput('Plan tomorrow');await handle('Plan tomorrow');return}
     const isHabit=checkIn.kind==='setting'&&checkIn.value?.habitId
     if(answer==='Done'){
       if(isHabit){await addRecord({kind:'setting',title:`habit-log-${checkIn.id}-${today}`,date:today,value:{habitId:checkIn.id,date:today,completed:true,source:'jarvis-checkin'}})}
@@ -173,10 +205,12 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       <div style={{display:'grid',gap:9,maxHeight:300,overflowY:'auto',padding:'4px 0'}} aria-live="polite">
         {messages.map((m,i)=><div key={i} style={{justifySelf:m.role==='you'?'end':'start',maxWidth:'90%',padding:'10px 13px',borderRadius:14,background:m.role==='you'?'rgba(56,189,248,.13)':'var(--surface,#0b1220)',border:'1px solid var(--line,#263244)'}}><small style={{display:'block',color:'#38bdf8',marginBottom:3}}>{m.role==='you'?'YOU':'JARVIS'}</small>{m.text}</div>)}
       </div>
-      <div style={{display:'flex',gap:8,marginTop:14}}><input aria-label="Message JARVIS" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void send()}} placeholder="Say or type: plan tomorrow…" style={{flex:1,minWidth:0}}/><button className="primary-btn" onClick={()=>void send()} disabled={!input.trim()} aria-label="Send message"><Send size={16}/></button></div>
+      <div style={{display:'flex',gap:8,marginTop:14,flexWrap:'wrap'}}><input aria-label="Message JARVIS" value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')void send()}} placeholder="Say or type: plan tomorrow…" style={{flex:1,minWidth:0}}/><button className="primary-btn" onClick={()=>void send()} disabled={!input.trim()||aiBusy} aria-label="Send local command"><Send size={16}/> Local</button><button className="secondary-btn" onClick={()=>void askGemini()} disabled={!input.trim()||aiBusy}><Sparkles size={16}/>{aiBusy?'Thinking…':'Ask Gemini'}</button></div>
+      <label style={{display:'flex',gap:8,alignItems:'flex-start',marginTop:10,fontSize:12,color:'var(--muted,#94a3b8)'}}><input type="checkbox" checked={aiConsent} onChange={e=>setAiConsent(e.target.checked)}/>I approve sending only the message above to Gemini for this request. No OMNILIFE records are attached.</label>
+      <p className="muted-note" style={{marginTop:6}}>Gemini key: {records.some(r=>r.kind==='setting'&&r.title==='nutrition-ai-key'&&String(r.value?.key||'').trim())?'configured locally':'not configured'} · AI requests are sent only when you tap Ask Gemini with this approval enabled.</p>
     </section>
     {draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Tomorrow’s proposed plan</h3><p>Review before saving. These tasks are not yet in your records.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row"><span className="tag">{d.priority}</span><div className="row-grow"><b>{d.title}</b><small>{d.date}</small></div><button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
-    {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">ACCOUNTABILITY CHECK-IN</div><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. JARVIS will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></section>}
+    {checkIn&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">{checkIn.value?.planPrompt?'EVENING PLANNING':'ACCOUNTABILITY CHECK-IN'}</div>{checkIn.value?.planPrompt?<><h3 style={{marginBottom:6}}>Ready to prepare tomorrow?</h3><p className="muted-note">Let’s capture tomorrow’s tasks, activities, workouts and habits.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="primary-btn" onClick={()=>{setCheckIn(null);setInput('Plan tomorrow');void handle('Plan tomorrow')}}>Start planning</button><button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Remind me later</button></div></>:<><h3 style={{marginBottom:6}}>Did you complete “{checkIn.title}”?</h3><p className="muted-note">Your answer is recorded locally. JARVIS will not assume completion.</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Done','Partly done','Not done'].map(x=><button key={x} className={x==='Done'?'primary-btn':'secondary-btn'} onClick={()=>void answerCheckIn(x)}><Check size={15}/>{x}</button>)}<button className="secondary-btn" onClick={()=>void dismissCheckIn()}>Snooze 45 min</button></div></>}</section>}
     <section className="panel"><div className="panel-title"><div><h3>Proactive check-ins</h3><p>Randomised prompts while this app is open and active. Browser background delivery is not guaranteed.</p></div></div>
       <div className="setting-row"><div><b>JARVIS check-ins</b><small>Ask about open tasks and habits during the day.</small></div><input type="checkbox" checked={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.proactiveEnabled!==false} onChange={e=>void savePreference('proactiveEnabled',e.target.checked)}/></div>
       <div className="setting-row"><div><b>Quiet window</b><small>Start and end hours (24-hour local time).</small></div><div style={{display:'flex',gap:6}}><input aria-label="Check-in start hour" type="number" min="0" max="23" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowStart??9} onBlur={e=>void savePreference('windowStart',Math.min(23,Math.max(0,Number(e.target.value)||0)))}/><input aria-label="Check-in end hour" type="number" min="1" max="24" defaultValue={records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value?.windowEnd??21} onBlur={e=>void savePreference('windowEnd',Math.min(24,Math.max(1,Number(e.target.value)||21)))}/></div></div>
