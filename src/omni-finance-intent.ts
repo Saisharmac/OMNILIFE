@@ -81,13 +81,18 @@ function resolveTitle(text:string,transactionType:FinanceTransactionType,categor
   const title=extracted|| (category!=='Other'?category:transactionType)
   return title.slice(0,64).replace(/^\w/,letter=>letter.toUpperCase())
 }
-function accountMatches(text:string,accounts:RecordBase[]):RecordBase[] {
+function accountMatches(text:string,accounts:RecordBase[],aliases:RecordBase[]=[]):RecordBase[] {
   const q=normalize(text)
   const exact=accounts.filter(account=>{
     const name=normalize(account.title)
     return name.length>0&&(` ${q} `).includes(` ${name} `)
   })
   if(exact.length)return exact.sort((a,b)=>normalize(b.title).length-normalize(a.title).length)
+  const aliasTargets=aliases.filter(record=>{
+    const alias=normalize(String(record.value?.alias||''))
+    return alias.length>0&&(` ${q} `).includes(` ${alias} `)
+  }).map(record=>accounts.find(account=>account.id===record.value?.targetId)).filter((account):account is RecordBase=>!!account)
+  if(aliasTargets.length)return [...new Map(aliasTargets.map(account=>[account.id,account])).values()]
   const words=new Set(q.split(' ').filter(Boolean))
   return accounts.filter(account=>
     normalize(account.title).split(' ').some(word=>word.length>=3&&words.has(word))
@@ -108,15 +113,16 @@ export function parseFinanceIntent(records:RecordBase[],text:string,today=localD
   const transactionDate=parseDate(text,today)
   if(!isValidLocalDate(transactionDate))missing.push('valid date')
   const accounts=records.filter(record=>record.kind==='account')
-  const matches=accountMatches(text,accounts)
+  const aliases=records.filter(record=>record.kind==='setting'&&record.title==='omni-alias'&&record.value?.active!==false&&record.value?.domain==='finance-account')
+  const matches=accountMatches(text,accounts,aliases)
   let source:RecordBase|undefined
   let destination:RecordBase|undefined
   const choices:string[]=[]
   if(transfer){
     const from=text.match(/\bfrom\s+(.+?)(?=\s+to\s+|$)/i)?.[1]
     const to=text.match(/\bto\s+(.+?)(?=\s+(?:on|dated|for|with|using)\b|$)/i)?.[1]
-    const sourceMatches=from?accountMatches(from,accounts):[]
-    const destinationMatches=to?accountMatches(to,accounts):[]
+    const sourceMatches=from?accountMatches(from,accounts,aliases):[]
+    const destinationMatches=to?accountMatches(to,accounts,aliases):[]
     source=sourceMatches.length===1?sourceMatches[0]:undefined
     destination=destinationMatches.length===1?destinationMatches[0]:undefined
     if(!source) missing.push(sourceMatches.length>1?'source account (ambiguous)':'source account')
