@@ -1,10 +1,20 @@
 # Changelog
 
+## 22.0.0 — Zero-calorie supplement & micronutrient engine
+- Fixed supplement logging as an independent local record flow: zero calories never block saving or completion.
+- Added quick-add presets for creatine, multivitamin, omega-3, electrolyte mix, magnesium and vitamin D3.
+- Added custom supplement definitions with brand, form, dose, unit, active-ingredient strength, timing and frequency.
+- Added reusable local supplement stacks and one-tap stack logging; existing same-day entries are not duplicated.
+- Added daily completion counts and consecutive-day streaks.
+- Added contextual utilization guidance for timing, food/fat co-factors, hydration, electrolyte use and common nutrient/medicine spacing cautions.
+- Insights are educational prompts based on supplement names, not medical advice or measured absorption.
+- Zero-calorie entries are stored as setting records and are excluded from food calorie totals.
+- No IndexedDB schema migration; updated app version to 22.0.0 and service-worker cache to v28.
+
 ## 21.0.0 — Voice-controlled app navigation
-- JARVIS can navigate to Home, Finance, Calendar/Plan, Tasks, Ideas, Nutrition, Journal, Insights, Settings, More, Habits, Templates, Inbox, Weekly Review and JARVIS by voice/text.
-- Added quick navigation shortcuts in the JARVIS Command Centre.
-- Navigation is read-only app control and does not require data-mutation approval.
-- No IndexedDB schema migration; updated app version to 21.0.0 and service-worker cache to v27.
+- Added voice/text navigation across existing OMNILIFE workspaces and quick navigation shortcuts.
+- Navigation is read-only and preserves mutation approval gates.
+- No schema migration; updated service-worker cache to v27.
 
 ## 20.0.0 — Time-block planning and conflict detection
 - Added natural-language time and duration extraction, editable schedule proposals and overlap detection.
@@ -50,4 +60,4 @@
 - Added push-to-talk, speech playback, text fallback and proactive task/habit check-ins.
 
 ## 10.0.0 — Weekly Review
-- Added weekly rollups and reflections using existing local records.
+- Added weekly rollups and reflections.
