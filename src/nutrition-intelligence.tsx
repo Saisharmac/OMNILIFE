@@ -67,8 +67,18 @@ export default function NutritionIntelligence({records,onRefresh,onNotice}:Props
    if(existing){await updateRecord(existing.id,values);savedIds.push(existing.id)}
    else{const saved=await addRecord({kind:'food',...values});savedIds.push(saved.id)}
   }
+  if(foods.length>1){
+   const mealName=dishName.trim()||(source==='search'?foodQuery.trim():foods.map(food=>food.name).join(' + '))
+   const ingredients=foods.map((food,index)=>({foodId:savedIds[index],name:food.name,quantity:food.quantity,unit:food.unit,portion:food.portion,protein:scaled(food).protein,carbs:scaled(food).carbs,fat:scaled(food).fat,calories:scaled(food).calories}))
+   const micronutrients:Record<string,number>={}
+   for(const food of foods)for(const [key,value] of Object.entries(scaled(food).micronutrients||{}))if(value!==null)micronutrients[key]=(micronutrients[key]||0)+n(value)
+   const existingMeal=records.find(item=>item.kind==='food'&&item.foodType==='meal-template'&&String(item.title||'').trim().toLowerCase()===mealName.toLowerCase())
+   const mealValues={title:mealName,serving:'1 meal',calories:totals.calories,energySource:'macro-derived',protein:totals.protein,carbs:totals.carbs,fat:totals.fat,fiber:totals.fiber,sugar:totals.sugar,micronutrients,ingredients,source:'gemini-estimate',estimated:true,confidence:'AI reviewed; verify portions',assumptions:foods.map(food=>food.assumptions).filter(Boolean).join(' · '),foodType:'meal-template',category:'Meal template',pinned:existingMeal?.pinned??true,active:true}
+   if(existingMeal)await updateRecord(existingMeal.id,mealValues)
+   else await addRecord({kind:'food',...mealValues})
+  }
   await onRefresh()
-  if(notify)onNotice('Reviewed food data saved to your pinned personal food library.')
+  if(notify)onNotice('Reviewed foods and the reusable meal block were saved to your pinned food library.')
   return savedIds
  }
  async function logMeal(){if(!foods.length)return;const savedFoodIds=await saveAnalysisToLibrary(false);const mealName=dishName.trim()||(source==='search'?foodQuery.trim():foods.map(f=>f.name).join(' + '));for(const f of foods){const v=scaled(f);const d=new Date();await addRecord({kind:'foodEntry',title:f.name,foodId:savedFoodIds?.[foods.indexOf(f)],sourceFoodId:savedFoodIds?.[foods.indexOf(f)],meal:'Other',dishName:mealName,quantity:f.quantity,unit:f.unit||'servings',date:d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'),calories:v.calories,protein:v.protein,carbs:v.carbs,fat:v.fat,fiber:v.fiber,sugar:v.sugar,micronutrients:v.micronutrients,portion:f.portion,confidence:f.confidence,assumptions:f.assumptions,foodType:source==='photo'?'ai-photo-estimate':'ai-food-search',analysisSource:source,estimated:true,energySource:'macro-derived'})}await onRefresh();setFoods([]);setPhoto(null);setError('');onNotice('Reviewed meal logged to your local food diary and food library.')}
