@@ -12,7 +12,7 @@ export function normalizeTaskStatus(status: unknown): TaskStatus {
 }
 
 export function groupTasksByStatus(tasks: RecordBase[]): Record<TaskStatus, RecordBase[]> {
-  const groups = Object.fromEntries(TASK_STATUSES.map(status => [status, []])) as Record<TaskStatus, RecordBase[]>
+  const groups = {} as Record<TaskStatus, RecordBase[]>\n  for (const status of TASK_STATUSES) groups[status] = []
   for (const task of tasks) groups[normalizeTaskStatus(task.status)].push(task)
   return groups
 }
