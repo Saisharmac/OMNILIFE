@@ -22,7 +22,7 @@ import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRe
 
 type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
-type NutritionDraft = { kind:'supplement'; supplementId:string; name:string; dose:number; unit:string } | { kind:'workout'; exercise:string; trainingType:string; muscleGroups:string[]; sets:number; reps:number; weightKg:number; rpe:number; durationMinutes:number } | { kind:'food'; foodId:string; name:string; quantity:number; unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number; sugar:number; sourceText:string }
+type NutritionDraft = { kind:'supplement'; supplementId:string; name:string; dose:number; unit:string } | { kind:'workout'; exercise:string; trainingType:string; muscleGroups:string[]; sets:number; reps:number; weightKg:number; rpe:number; durationMinutes:number } | { kind:'food'; foodId:string; name:string; quantity:number; unit:string; calories:number; protein:number; carbs:number; fat:number; fiber:number; sugar:number; sourceText:string; nutritionSource:'catalogue'|'usda-reference'; serving:string; referenceId?:string }
 type FinanceDraft = FinanceTransactionDraft
 type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
 
@@ -266,6 +266,37 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       await persistMessage('jarvis',response);say(response);return
     }
 
+    // Deterministic capture handlers run before the general assistant fallback.
+    const directFinanceCapture=parseFinanceIntent(records,text,today)
+    if(directFinanceCapture.status==='ready'){
+      setFinanceDraft(directFinanceCapture.draft)
+      const draft=directFinanceCapture.draft
+      const response='I prepared '+(draft.transactionType==='Transfer'?'a ':'an ')+draft.transactionType.toLowerCase()+' proposal for '+draft.title+' · '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(draft.amount)+'. '+(draft.transactionType==='Transfer'?'From '+draft.accountName+' to '+draft.toAccountName+'.':'Account: '+draft.accountName+'.')+(draft.paymentMethod?' Payment method: '+draft.paymentMethod+'.':'')+' Category: '+draft.category+'. Date: '+draft.date+'. Review and explicitly confirm before I write the local Finance record.'
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(directFinanceCapture.status==='missing'){
+      const choices=directFinanceCapture.choices?.length?' Possible account matches: '+directFinanceCapture.choices.join(', ')+'.':''
+      const response='I recognized a possible '+directFinanceCapture.transactionType.toLowerCase()+' transaction, but I need: '+directFinanceCapture.missing.join(', ')+'. Please provide those details; nothing has been saved.'+choices
+      await persistMessage('jarvis',response);say(response);return
+    }
+
+    if(/^(?:i\s+(?:ate|had|consumed)|ate|had|consumed|log|record|add)\b/i.test(text)){
+      const result=resolveFoodCapture(records,text)
+      if(result.status==='ready'){
+        setNutritionDraft({kind:'food',foodId:result.food.id,name:result.food.title,quantity:result.quantity,unit:result.unit,calories:result.macros.calories,protein:result.macros.protein,carbs:result.macros.carbs,fat:result.macros.fat,fiber:result.macros.fiber,sugar:result.macros.sugar,sourceText:result.sourceText,nutritionSource:result.source,serving:String(result.food.serving||''),referenceId:result.food.referenceId?String(result.food.referenceId):undefined})
+        const sourceNote=result.source==='usda-reference'?' I am using the standard medium-banana reference (118 g); adjust the entry if your banana was a different size.':' I used your saved Nutrition catalogue values.'
+        const response='I prepared '+result.quantity+' piece(s) of '+result.food.title+' for your Nutrition log, with scaled macros.'+sourceNote+' Review and approve to save the food entry'+(result.source==='usda-reference'?' and add the reference food to your local catalogue.':'.')
+        await persistMessage('jarvis',response);say(response);return
+      }
+      if(result.status==='ambiguous'){const response='I found multiple matches: '+result.matches.join(', ')+'. Please specify which saved food you mean.';await persistMessage('jarvis',response);say(response);return}
+      if(result.status==='quantity-ambiguous'){const response='I found '+result.foodName+' in your saved food catalogue. How many did you eat?';await persistMessage('jarvis',response);say(response);return}
+      if(result.status==='nutrition-incomplete'){const response='Your saved '+result.foodName+' entry is missing reliable nutrition fields: '+result.missing.join(', ')+'. Complete those fields in Nutrition before logging; I will not fill them with guessed values.';await persistMessage('jarvis',response);say(response);return}
+      if(result.status==='serving-ambiguous'){const response='The saved serving for '+result.foodName+' is '+result.serving+'. I cannot safely convert that to pieces. Update the serving basis or specify a matching serving.';await persistMessage('jarvis',response);say(response);return}
+      if(/^(?:i\s+ate|ate|i\s+consumed|consumed|log|record|add)\b/i.test(text)){
+        const response='I recognized a Nutrition logging command, but I could not match that food to a saved item or built-in reference. Add it to Nutrition first; nothing has been saved.'
+        await persistMessage('jarvis',response);say(response);return
+      }
+    }
     if(/^(?:what is|how is|check|tell me).*?(?:recovery|construction|readiness|training stress)/i.test(lower)||/^(?:recovery status|construction status|readiness status)$/i.test(lower)){
       const sessions=records.filter(r=>r.kind==='setting'&&r.title==='training-session')
       const foods=records.filter(r=>r.kind==='foodEntry'&&r.date===today)
@@ -337,19 +368,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const response='I recognized a budget request, but I need: '+budgetCapture.missing.join(', ')+'. Please provide those details; nothing has been saved.'
       await persistMessage('jarvis',response);say(response);return
     }
-    const financeCapture=parseFinanceIntent(records,text,today)
-    if(financeCapture.status==='ready'){
-      setFinanceDraft(financeCapture.draft)
-      const draft=financeCapture.draft
-      const response='I prepared '+(draft.transactionType==='Transfer'?'a ':'an ')+draft.transactionType.toLowerCase()+' proposal for '+draft.title+' · '+new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(draft.amount)+'. '+(draft.transactionType==='Transfer'?'From '+draft.accountName+' to '+draft.toAccountName+'.':'Account: '+draft.accountName+'.')+' Category: '+draft.category+'. Date: '+draft.date+'. Review the details and explicitly confirm before I write the local Finance record.'
-      await persistMessage('jarvis',response);say(response);return
-    }
-    if(financeCapture.status==='missing'){
-      const choices=financeCapture.choices?.length?' Possible account matches: '+financeCapture.choices.join(', ')+'.':''
-      const response='I recognized a possible '+financeCapture.transactionType.toLowerCase()+' transaction, but I need: '+financeCapture.missing.join(', ')+'. Please provide those details; nothing has been saved.'+choices
-      await persistMessage('jarvis',response);say(response);return
-    }
-    if(/^(?:please\s+)?(?:log|record)\s+(?:a\s+)?(?:workout|exercise|training)\b/i.test(lower)){
+        if(/^(?:please\s+)?(?:log|record)\s+(?:a\s+)?(?:workout|exercise|training)\b/i.test(lower)){
       const rawDetails=text.replace(/^(?:please\s+)?(?:log|record)\s+(?:a\s+)?(?:workout|exercise|training)\s*/i,'')
       const sets=Number(rawDetails.match(/(\d+)\s*sets?/i)?.[1]||0),reps=Number(rawDetails.match(/(\d+)\s*reps?/i)?.[1]||0),weight=Number(rawDetails.match(/([\d.]+)\s*kg/i)?.[1]||0),rpe=Number(rawDetails.match(/rpe\s*(\d+)/i)?.[1]||7)
       const durationMatch=rawDetails.match(/(\d+)\s*(?:minutes?|mins?|hours?|hrs?)/i)
@@ -361,19 +380,6 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       setNutritionDraft({kind:'workout',exercise,trainingType:type,muscleGroups:groups,sets,reps,weightKg:weight,rpe:Math.max(1,Math.min(10,rpe)),durationMinutes:Math.max(1,Math.min(1440,durationMinutes))})
       const response='I prepared a workout log for '+exercise+'. Review the detected sets, reps, load, effort and duration, then approve to save it locally.'
       await persistMessage('jarvis',response);say(response);return
-    }
-    if(/^(?:i\s+(?:ate|had|consumed)|ate|had|consumed)\s+|^(?:log|record|add)\s+\d/i.test(text)){
-      const result=resolveFoodCapture(records,text)
-      if(result.status==='ready'){
-        setNutritionDraft({kind:'food',foodId:result.food.id,name:result.food.title,quantity:result.quantity,unit:result.unit,calories:result.macros.calories||0,protein:result.macros.protein||0,carbs:result.macros.carbs||0,fat:result.macros.fat||0,fiber:result.macros.fiber||0,sugar:result.macros.sugar||0,sourceText:result.sourceText})
-        const response='I matched '+result.quantity+' servings of '+result.food.title+' in your saved food catalogue and scaled its saved nutrition values. Review and approve to log.'
-        await persistMessage('jarvis',response);say(response);return
-      }
-      if(result.status==='ambiguous'){const response='I found multiple matches: '+result.matches.join(', ')+'. Please specify which saved food you mean.';await persistMessage('jarvis',response);say(response);return}
-      if(result.status==='quantity-ambiguous'){const response='I found '+result.foodName+' in your saved food catalogue. How many did you eat?';await persistMessage('jarvis',response);say(response);return}
-      if(result.status==='nutrition-incomplete'){const response='Your saved '+result.foodName+' entry is missing reliable nutrition fields: '+result.missing.join(', ')+'. Complete those fields in Nutrition before logging; I will not fill them with guessed values.';await persistMessage('jarvis',response);say(response);return}
-      if(result.status==='serving-ambiguous'){const response='The saved serving for '+result.foodName+' is '+result.serving+'. I cannot safely convert that to pieces. Update the serving basis or specify a matching serving.';await persistMessage('jarvis',response);say(response);return}
-      if(!/^(?:i\\s+)?had\\s+/i.test(text)){const response='I could not find a matching saved food entry. Add or verify it in Nutrition first; I will not invent calories or macros.';await persistMessage('jarvis',response);say(response);return}
     }
     if(/^(?:please\s+)?(?:log|record|take)\s+(?:my\s+)?(?:supplement\s+)?/i.test(lower)){
       const query=lower.replace(/^(?:please\s+)?(?:log|record|take)\s+(?:my\s+)?(?:supplement\s+)?/i,'').trim()
@@ -565,6 +571,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     let recordId=''
     let auditId=''
     let duplicate=false
+    let approvedFoodId=''
     const approvedAt=new Date().toISOString()
     try{
       await db.transaction('rw',db.records,async()=>{
@@ -596,15 +603,29 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
           }})
           recordId=saved.id
         }else{
-          const note='Captured by OMNI from: '+nutritionDraft.sourceText
+          if(nutritionDraft.nutritionSource==='usda-reference'){
+            const existingReference=await db.records.where('kind').equals('food').filter(r=>
+              r.source==='usda-reference'&&r.title===nutritionDraft.name&&r.serving===nutritionDraft.serving
+            ).first()
+            const reference=existingReference||await addRecord({
+              kind:'food',title:nutritionDraft.name,brand:'Generic · USDA FoodData Central',
+              serving:nutritionDraft.serving,calories:nutritionDraft.calories,
+              protein:nutritionDraft.protein,carbs:nutritionDraft.carbs,fat:nutritionDraft.fat,
+              fiber:nutritionDraft.fiber,sugar:nutritionDraft.sugar,source:'usda-reference',
+              referenceId:nutritionDraft.referenceId||'FDC 173944',active:true
+            })
+            approvedFoodId=reference.id
+          }else approvedFoodId=nutritionDraft.foodId
+          const note='Captured by OMNI from: '+nutritionDraft.sourceText+
+            (nutritionDraft.nutritionSource==='usda-reference'?' · USDA FoodData Central '+(nutritionDraft.referenceId||'FDC 173944')+' · serving '+nutritionDraft.serving:'')
           const recent=await db.records.where('kind').equals('foodEntry').filter(r=>
-            r.foodId===nutritionDraft.foodId&&r.notes===note&&
+            r.foodId===approvedFoodId&&r.notes===note&&
             Date.now()-new Date(r.createdAt).getTime()<60000
           ).first()
           if(recent){duplicate=true;return}
           const saved=await addRecord({
             kind:'foodEntry',title:nutritionDraft.name,date:today,meal:'Other',
-            quantity:nutritionDraft.quantity,unit:nutritionDraft.unit,foodId:nutritionDraft.foodId,
+            quantity:nutritionDraft.quantity,unit:nutritionDraft.unit,foodId:approvedFoodId,
             calories:nutritionDraft.calories,protein:nutritionDraft.protein,
             carbs:nutritionDraft.carbs,fat:nutritionDraft.fat,
             fiber:nutritionDraft.fiber,sugar:nutritionDraft.sugar,
@@ -614,7 +635,7 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
         }
         const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{
           operation:'nutrition_training_log',actionType:nutritionDraft.kind,recordId,
-          ...(nutritionDraft.kind==='food'?{sourceText:nutritionDraft.sourceText}:{}),
+          ...(nutritionDraft.kind==='food'?{sourceText:nutritionDraft.sourceText,foodId:approvedFoodId,nutritionSource:nutritionDraft.nutritionSource,serving:nutritionDraft.serving}:{}),
           approvedAt
         }})
         auditId=audit.id
@@ -629,19 +650,26 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
       const expectedKind=nutritionDraft.kind==='food'?'foodEntry':'setting'
       if(!savedRecord||savedRecord.kind!==expectedKind||!auditRecord||
         auditRecord.value?.recordId!==recordId||
-        auditRecord.value?.operation!=='nutrition_training_log'){
+        auditRecord.value?.operation!=='nutrition_training_log'||
+        (nutritionDraft.kind==='food'&&savedRecord.foodId!==approvedFoodId)){
         throw new Error('The saved record and action receipt could not both be verified.')
+      }
+      if(nutritionDraft.kind==='food'&&nutritionDraft.nutritionSource==='usda-reference'){
+        const reference=await db.records.get(approvedFoodId)
+        if(!reference||reference.kind!=='food'||reference.source!=='usda-reference')throw new Error('The reference food was not saved in the local catalogue.')
       }
     }catch(error){
       const detail=error instanceof Error?error.message:'Unknown storage error'
       onNotice('OMNI could not verify this save. Your proposal is still available; check the Nutrition log before retrying. '+detail)
       return
     }
-    const name=nutritionDraft.kind==='supplement'?nutritionDraft.name:nutritionDraft.kind==='workout'?nutritionDraft.exercise:nutritionDraft.name
-    const kind=nutritionDraft.kind
+    const savedDraft=nutritionDraft
+    const name=savedDraft.kind==='supplement'?savedDraft.name:savedDraft.kind==='workout'?savedDraft.exercise:savedDraft.name
+    const kind=savedDraft.kind
     setNutritionDraft(null)
     await onRefresh()
-    const response='Approved. I saved '+name+' to your local '+(kind==='supplement'?'supplement log.':kind==='workout'?'training log.':'nutrition log.')
+    const sourceNote=savedDraft.kind==='food'&&savedDraft.nutritionSource==='usda-reference'?' I also added the standard medium-banana reference to your local food catalogue.':''
+    const response='Approved. I saved '+name+' to your local '+(kind==='supplement'?'supplement log.':kind==='workout'?'training log.':'nutrition log.')+sourceNote
     await persistMessage('jarvis',response);say(response);onNotice(response)
   }
   async function approveJournalAction(){
@@ -757,13 +785,16 @@ export default function OmniCommandCentre({ records, currentPage = 'jarvis', rea
     </section>}
     {financeDraft&&<section className="panel" style={{borderColor:'#f59e0b'}}>
       <div className="panel-title"><div><div className="eyebrow" style={{color:'#fbbf24'}}>FINANCE · CONFIRMATION REQUIRED</div><h3>Proposed {financeDraft.transactionType.toLowerCase()}</h3><p>No Finance record has been written yet.</p></div></div>
-      <div className="compact-row"><div className="row-grow"><b>{financeDraft.title} · ₹{financeDraft.amount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>{financeDraft.transactionType} · {financeDraft.date} · {financeDraft.category}</small><small>{financeDraft.transactionType==='Transfer'?'From: '+financeDraft.accountName+' → To: '+financeDraft.toAccountName:'Account: '+financeDraft.accountName}</small><small>Source: {financeDraft.sourceText}</small></div></div>
+      <div className="compact-row"><div className="row-grow"><b>{financeDraft.title} · ₹{financeDraft.amount.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}</b><small>{financeDraft.transactionType} · {financeDraft.date} · {financeDraft.category}</small>
+      {financeDraft.paymentMethod&&<small>Payment method: {financeDraft.paymentMethod}</small>}<small>{financeDraft.transactionType==='Transfer'?'From: '+financeDraft.accountName+' → To: '+financeDraft.toAccountName:'Account: '+financeDraft.accountName}</small><small>Source: {financeDraft.sourceText}</small></div></div>
       {financeDraft.transactionType==='Transfer'&&<p className="muted-note">This is an internal OMNILIFE ledger entry only. It does not initiate a bank transfer or payment.</p>}
       {financeDraft.category==='Other'&&<p className="muted-note">No explicit category was recognized; the proposal uses the app’s existing “Other” category.</p>}
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveFinanceAction()}><ShieldCheck size={15}/> Confirm and save</button><button className="secondary-btn" onClick={()=>setFinanceDraft(null)}>Discard</button></div>
     </section>}
     {journalDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed journal entry</h3><p>Review the captured activity. No start or end time has been assumed.</p></div></div><div className="compact-row"><div className="row-grow"><b>{journalDraft.title}</b><small>{journalDraft.date} · {journalDraft.category} · {journalDraft.durationMinutes} minutes</small><small>{journalDraft.actual}</small></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveJournalAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setJournalDraft(null)}>Discard</button></div></section>}
-    {nutritionDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed nutrition / training log</h3><p>Review this local action. Nothing is written until approval.</p></div></div>{nutritionDraft.kind==='supplement'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.name}</b><small>{nutritionDraft.dose} {nutritionDraft.unit} · 0 kcal · supplement record</small></div></div>:nutritionDraft.kind==='workout'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.exercise}</b><small>{nutritionDraft.trainingType} · {nutritionDraft.sets} sets × {nutritionDraft.reps} reps · {nutritionDraft.weightKg} kg · RPE {nutritionDraft.rpe} · {nutritionDraft.durationMinutes} min</small><small>Muscle groups: {nutritionDraft.muscleGroups.join(', ')||'Not inferred'}</small></div></div>:<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.quantity} {nutritionDraft.unit} · {nutritionDraft.name}</b><small>{nutritionDraft.calories} kcal · {nutritionDraft.protein}g protein · {nutritionDraft.carbs}g carbs · {nutritionDraft.fat}g fat</small><small>Source: {nutritionDraft.sourceText}</small></div></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveNutritionAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setNutritionDraft(null)}>Discard</button></div></section>}{draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
+    {nutritionDraft&&<section className="panel"><div className="panel-title"><div><h3>Proposed nutrition / training log</h3><p>Review this local action. Nothing is written until approval.</p></div></div>{nutritionDraft.kind==='supplement'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.name}</b><small>{nutritionDraft.dose} {nutritionDraft.unit} · 0 kcal · supplement record</small></div></div>:nutritionDraft.kind==='workout'?<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.exercise}</b><small>{nutritionDraft.trainingType} · {nutritionDraft.sets} sets × {nutritionDraft.reps} reps · {nutritionDraft.weightKg} kg · RPE {nutritionDraft.rpe} · {nutritionDraft.durationMinutes} min</small><small>Muscle groups: {nutritionDraft.muscleGroups.join(', ')||'Not inferred'}</small></div></div>:<div className="compact-row"><div className="row-grow"><b>{nutritionDraft.quantity} {nutritionDraft.unit} · {nutritionDraft.name}</b><small>{nutritionDraft.calories} kcal · {nutritionDraft.protein}g protein · {nutritionDraft.carbs}g carbs · {nutritionDraft.fat}g fat</small>
+      <small>Serving basis: {nutritionDraft.serving}</small>
+      {nutritionDraft.nutritionSource==='usda-reference'&&<small>Standard USDA reference · FDC 173944 · medium banana (118 g). Values are estimates for an average size.</small>}<small>Source: {nutritionDraft.sourceText}</small></div></div>}<div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:10}}><button className="primary-btn" onClick={()=>void approveNutritionAction()}><ShieldCheck size={15}/> Approve and save</button><button className="secondary-btn" onClick={()=>setNutritionDraft(null)}>Discard</button></div></section>}{draft.length>0&&<section className="panel"><div className="panel-title"><div><h3>Proposed tasks</h3><p>Source: {draftSource}. Review every item; nothing is saved until you approve.</p></div></div>{draft.map((d,i)=><div key={i} className="compact-row" style={{alignItems:'center',flexWrap:'wrap'}}><span className="tag">{d.priority}</span><div className="row-grow" style={{minWidth:150}}><b>{d.title}</b><small>{d.date} {d.time||'Unscheduled'} {d.time?'· '+(d.durationMinutes||60)+' min':''}</small></div><input aria-label={'Date for '+d.title} type="date" value={d.date} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,date:e.target.value}:item))}/><input aria-label={'Time for '+d.title} type="time" value={d.time||''} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,time:e.target.value||undefined,durationMinutes:e.target.value?(item.durationMinutes||60):undefined}:item))}/>{d.time&&<input aria-label={'Duration for '+d.title} type="number" min="15" max="480" value={d.durationMinutes||60} onChange={e=>setDraft(old=>old.map((item,n)=>n===i?{...item,durationMinutes:Math.min(480,Math.max(15,Number(e.target.value)||60))}:item))}/>}<button className="icon-btn" onClick={()=>setDraft(old=>old.filter((_,n)=>n!==i))} aria-label="Remove proposed task">×</button></div>)}{scheduleConflicts.length>0&&<p className="muted-note" role="alert">Schedule conflicts detected. Adjust the time blocks before approval: {scheduleConflicts.join('; ')}</p>}<div style={{display:'flex',gap:8,marginTop:12}}><button className="primary-btn" onClick={()=>void approvePlan()} disabled={scheduleConflicts.length>0}><ShieldCheck size={16}/> Approve and save plan</button><button className="secondary-btn" onClick={()=>setDraft([])}>Discard</button></div></section>}
     {!briefingDismissed&&<section className="panel" style={{borderColor:'#38bdf8'}}><div className="eyebrow cyan">DAILY INTELLIGENCE</div><h3 style={{margin:'6px 0'}}>Today's briefing</h3><p className="muted-note">{briefingText}</p><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><button className="secondary-btn" onClick={()=>say(briefingText)}><Volume2 size={15}/> Speak briefing</button><button className="secondary-btn" onClick={()=>onNavigate('nutrition')}>Open Nutrition & Recovery</button><button className="secondary-btn" onClick={async()=>{await addRecord({kind:'setting',title:`jarvis-briefing-dismissed-${today}`,date:today,value:{dismissedAt:new Date().toISOString()}});await onRefresh()}}>Dismiss for today</button></div></section>}
     <section className="panel"><div className="panel-title"><div><h3>Local OMNI memory</h3><p>Save useful preferences or context on this device. Nothing is stored until you approve it.</p></div></div><div style={{display:'flex',gap:8,flexWrap:'wrap'}}><input aria-label="New local memory" value={memoryInput} onChange={e=>setMemoryInput(e.target.value)} placeholder="Remember that…" style={{flex:1,minWidth:0}}/><button className="secondary-btn" disabled={!memoryInput.trim()} onClick={()=>setMemoryDraft(clean(memoryInput))}>Review memory</button></div>{memoryDraft&&<div style={{marginTop:12,padding:12,border:'1px solid var(--line,#263244)',borderRadius:12}}><b>Proposed memory</b><p>{memoryDraft}</p><div style={{display:'flex',gap:8}}><button className="primary-btn" onClick={()=>void approveMemory()}>Approve and remember</button><button className="secondary-btn" onClick={()=>setMemoryDraft('')}>Discard</button></div></div>}<div style={{display:'grid',gap:8,marginTop:12}}>{memoryItems.slice(0,6).map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>{String(item.value?.text||'')}</b><small>Saved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label="Delete memory" onClick={()=>void deleteMemory(item)}>×</button></div>)}{!memoryItems.length&&<p className="muted-note">No saved memories yet. Add one above or say “Remember that…”.</p>}</div></section>
     <section className="panel"><div className="panel-title"><div><h3>Approved aliases</h3><p>Local shortcuts OMNI is allowed to use. Remove a mapping any time without changing its saved account or food record.</p></div></div><div style={{display:'grid',gap:8}}>{approvedAliases.map(item=><div key={item.id} className="compact-row"><div className="row-grow"><b>"{String(item.value?.alias||'')}" → {String(item.value?.targetName||'')}</b><small>{item.value?.domain==='finance-account'?'Finance account':'Nutrition food'} · Approved {new Date(item.value?.approvedAt||item.createdAt).toLocaleDateString()}</small></div><button className="icon-btn" aria-label={'Remove alias '+String(item.value?.alias||'')} title="Remove alias" onClick={()=>void deleteAlias(item)}>×</button></div>)}{!approvedAliases.length&&<p className="muted-note">No approved aliases yet. Say “Remember ‘main account’ as an alias for ‘HDFC Savings’” to prepare one for approval.</p>}</div></section>
