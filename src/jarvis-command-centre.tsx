@@ -7,8 +7,9 @@ import { calculateRecoverySnapshot } from './domain-physiology'
 import { calculateTrainingAnalytics } from './domain-training'
 import { eventOccursOnDate, taskOccursOnDate } from './domain'
 import { findScheduleConflicts } from './domain-schedule'
+import { describeOmniSearchResults, getOmniHelp, pageForOmniRecord, searchOmniRecords } from './omni-guide-search'
 
-type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
+type Props = { records: RecordBase[]; currentPage?: AppPage; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void; onNavigate: (page: AppPage) => void }
 type DraftTask = { title: string; date: string; priority: string; time?: string; durationMinutes?: number }
 type NutritionDraft = { kind:'supplement'; supplementId:string; name:string; dose:number; unit:string } | { kind:'workout'; exercise:string; trainingType:string; muscleGroups:string[]; sets:number; reps:number; weightKg:number; rpe:number; durationMinutes:number }
 type SpeechRecognitionLike = { lang: string; interimResults: boolean; continuous: boolean; onresult: ((event: any) => void) | null; onerror: ((event: any) => void) | null; onend: (() => void) | null; start: () => void; stop: () => void; abort: () => void }
@@ -223,6 +224,17 @@ export default function OmniCommandCentre({ records, ready, onRefresh, onNotice,
     const text=clean(raw);if(!text)return
     await persistMessage('you',text)
     const lower=text.toLowerCase()
+    if(/^(?:search|find|look up|where did i log|show me my (?:records|entries|logs))\b/i.test(text)){
+      const query=text.replace(/^(?:search|find|look up|where did i log|show me my (?:records|entries|logs))\s*/i,'').replace(/^(?:my )?(?:records|entries|logs)\s*/i,'').trim()
+      const matches=searchOmniRecords(records,query)
+      const response=describeOmniSearchResults(matches)
+      if(matches.length===1){const destination=pageForOmniRecord(matches[0]);if(destination)onNavigate(destination)}
+      await persistMessage('jarvis',response);say(response);return
+    }
+    if(/^(?:how do i|how can i|where can i|explain|help|what can you do)\b/i.test(text)){
+      const response=getOmniHelp(text,currentPage)
+      await persistMessage('jarvis',response);say(response);return
+    }
     if(/daily briefing|brief me|morning briefing|evening briefing/i.test(lower)){
       await persistMessage('jarvis',briefingText);say(briefingText);return
     }
