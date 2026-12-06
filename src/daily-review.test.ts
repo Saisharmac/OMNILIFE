@@ -15,6 +15,6 @@ describe('daily review journal', () => {
   it('calculates completion from non-empty user answers', () => {
     const review = { ...emptyDailyReview(), topOne: 'Focus', topTwo: 'Review', wins: 'Done' }
     expect(dailyReviewProgress(review)).toBe(38)
-    expect(dailyReviewProgress({ ...review, focus: '9 AM', avoid: 'Scrolling', lesson: 'Delegate', tomorrow: 'Start early' })).toBe(100)
+    expect(dailyReviewProgress({ ...review, topThree: 'Exercise', focus: '9 AM', avoid: 'Scrolling', lesson: 'Delegate', tomorrow: 'Start early' })).toBe(100)
   })
 })
