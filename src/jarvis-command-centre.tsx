@@ -15,6 +15,7 @@ const localStyle: React.CSSProperties = { background:'linear-gradient(135deg,rgb
 export default function JarvisCommandCentre({ records, ready, onRefresh, onNotice }: Props) {
   const [input,setInput]=useState('')
   const [listening,setListening]=useState(false)
+  const [voiceSession,setVoiceSession]=useState(false)
   const [speaking,setSpeaking]=useState(false)
   const [voiceError,setVoiceError]=useState('')
   const [voiceLanguage,setVoiceLanguage]=useState('en-IN')
@@ -38,6 +39,11 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const [memoryInput,setMemoryInput]=useState('')
   const [memoryDraft,setMemoryDraft]=useState('')
   const recognition=useRef<SpeechRecognitionLike|null>(null)
+  const voiceSessionRef=useRef(false)
+  const speakingRef=useRef(false)
+  const restartTimer=useRef<number|undefined>(undefined)
+  const sessionTimer=useRef<number|undefined>(undefined)
+  const awaitingPlanDetails=useRef(false)
   const nextCheckAt=useRef(0)
   const active=useRef(true)
   const today=iso(new Date())
@@ -58,7 +64,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   const todayCalories=todayMeals.reduce((s,r)=>s+Number(r.calories||0),0)
   const todayProtein=todayMeals.reduce((s,r)=>s+Number(r.protein||0),0)
 
-  useEffect(()=>{active.current=true;return()=>{active.current=false;recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
+  useEffect(()=>{active.current=true;return()=>{active.current=false;voiceSessionRef.current=false;if(restartTimer.current)window.clearTimeout(restartTimer.current);if(sessionTimer.current)window.clearTimeout(sessionTimer.current);recognition.current?.abort();if('speechSynthesis'in window)window.speechSynthesis.cancel()}},[])
   useEffect(()=>{setNotificationPermission(typeof Notification==='undefined'?'unsupported':Notification.permission)},[])
   useEffect(()=>{if(!('speechSynthesis'in window))return;const synth=window.speechSynthesis;const refresh=()=>setAvailableVoices(synth.getVoices());refresh();synth.addEventListener('voiceschanged',refresh);return()=>synth.removeEventListener('voiceschanged',refresh)},[])
   useEffect(()=>{if(!ready)return;const pref=records.find(r=>r.kind==='setting'&&r.title==='jarvis-preferences')?.value||{};setVoiceLanguage(String(pref.voiceLanguage||'en-IN'));setVoiceRate(Math.min(1.5,Math.max(0.7,Number(pref.voiceRate)||1)));setVoiceURI(String(pref.voiceURI||''))},[ready])
@@ -118,33 +124,53 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     try{const permission=await Notification.requestPermission();setNotificationPermission(permission);await savePreference('notificationsEnabled',permission==='granted');onNotice(permission==='granted'?'JARVIS notifications enabled.':'Notification permission was not granted.')}
     catch{setNotificationPermission('denied');onNotice('Could not request notification permission in this browser.')}
   }
+  function queueVoiceListen(delay=650){
+    if(!voiceSessionRef.current)return
+    if(restartTimer.current)window.clearTimeout(restartTimer.current)
+    restartTimer.current=window.setTimeout(()=>{if(voiceSessionRef.current&&!speakingRef.current)listen()},delay)
+  }
   function say(text:string){
-    if(!('speechSynthesis'in window)){setVoiceError('Speech playback is not supported in this browser.');return}
+    if(!('speechSynthesis'in window)){setVoiceError('Speech playback is not supported in this browser.');queueVoiceListen(300);return}
     window.speechSynthesis.cancel()
     const utterance=new SpeechSynthesisUtterance(text)
     utterance.rate=voiceRate;utterance.pitch=1;utterance.lang=voiceLanguage
     const selectedVoice=availableVoices.find(v=>v.voiceURI===voiceURI)||availableVoices.find(v=>v.lang.toLowerCase()===voiceLanguage.toLowerCase())
     if(selectedVoice)utterance.voice=selectedVoice
-    utterance.onstart=()=>setSpeaking(true)
-    utterance.onend=()=>setSpeaking(false)
-    utterance.onerror=()=>setSpeaking(false)
+    utterance.onstart=()=>{speakingRef.current=true;setSpeaking(true)}
+    utterance.onend=()=>{speakingRef.current=false;setSpeaking(false);queueVoiceListen(450)}
+    utterance.onerror=()=>{speakingRef.current=false;setSpeaking(false);queueVoiceListen(450)}
     window.speechSynthesis.speak(utterance)
   }
   function listen(){
+    if(speakingRef.current)return
     const w=window as any
     const Speech=w.SpeechRecognition||w.webkitSpeechRecognition
-    if(!Speech){setVoiceError('Voice input is unavailable here. Use the text command box; voice playback may still work.');return}
+    if(!Speech){setVoiceError('Voice input is unavailable here. Use the text command box; voice playback may still work.');if(voiceSessionRef.current)stopVoice();return}
     try{
       recognition.current?.abort()
       const instance=new Speech() as SpeechRecognitionLike
       instance.lang=voiceLanguage;instance.interimResults=false;instance.continuous=false
       instance.onresult=(event:any)=>{const transcript=String(event.results?.[0]?.[0]?.transcript||'').trim();if(transcript){setInput(transcript);setAiConsent(false);void handle(transcript)}}
-      instance.onerror=(event:any)=>{setListening(false);setVoiceError(event.error==='not-allowed'?'Microphone permission was denied. Allow microphone access in browser site settings, then try again.':`Voice input stopped: ${event.error||'unknown error'}`)}
-      instance.onend=()=>setListening(false)
+      instance.onerror=(event:any)=>{setListening(false);setVoiceError(event.error==='not-allowed'?'Microphone permission was denied. Allow microphone access in browser site settings, then try again.':'Voice input stopped: '+(event.error||'unknown error'));if(event.error==='not-allowed')stopVoice()}
+      instance.onend=()=>{setListening(false);if(voiceSessionRef.current&&!speakingRef.current)queueVoiceListen(900)}
       recognition.current=instance;setVoiceError('');setListening(true);instance.start()
-    }catch{setListening(false);setVoiceError('Could not start the microphone. Check browser permission and try again.')}
+    }catch{setListening(false);setVoiceError('Could not start the microphone. Check browser permission and try again.');if(voiceSessionRef.current)stopVoice()}
   }
-  function stopVoice(){recognition.current?.stop();setListening(false);if('speechSynthesis'in window)window.speechSynthesis.cancel();setSpeaking(false)}
+  function startVoiceSession(){
+    if(voiceSessionRef.current)return
+    voiceSessionRef.current=true;setVoiceSession(true);setVoiceError('')
+    if(sessionTimer.current)window.clearTimeout(sessionTimer.current)
+    sessionTimer.current=window.setTimeout(()=>{stopVoice();onNotice('JARVIS voice session ended automatically after five minutes.')},5*60*1000)
+    listen()
+  }
+  function stopVoice(){
+    voiceSessionRef.current=false;setVoiceSession(false)
+    if(restartTimer.current)window.clearTimeout(restartTimer.current)
+    if(sessionTimer.current)window.clearTimeout(sessionTimer.current)
+    recognition.current?.abort();recognition.current=null;setListening(false)
+    if('speechSynthesis'in window)window.speechSynthesis.cancel()
+    speakingRef.current=false;setSpeaking(false)
+  }
   async function persistMessage(role:'jarvis'|'you',text:string){
     setMessages(old=>[...old,{role,text}].slice(-30))
     await addRecord({kind:'setting',title:'jarvis-message',date:today,value:{role,text,createdAt:new Date().toISOString()}})
@@ -157,9 +183,14 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const text=clean(raw);if(!text)return
     await persistMessage('you',text)
     const lower=text.toLowerCase()
+    if(awaitingPlanDetails.current){
+      const list=parseTasks(text)
+      if(list.length){awaitingPlanDetails.current=false;setDraft(list);setDraftSource('voice planning follow-up');const response='I captured '+list.length+' item(s) for tomorrow. Review the proposed tasks and approve when ready.';await persistMessage('jarvis',response);say(response);return}
+      const response='I did not hear any clear items. Please say the activities, tasks and habits you want to include, separated by commas.';await persistMessage('jarvis',response);say(response);return
+    }
     if(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan|what.*tomorrow/i.test(lower)){
       const list=parseTasks(text.replace(/plan tomorrow|tomorrow plan|prepare tomorrow|tomorrow's plan/ig,''))
-      setDraft(list);setDraftSource('local planning')
+      setDraft(list);setDraftSource('local planning');awaitingPlanDetails.current=list.length===0
       const habitNames=habits.map(h=>String(h.value?.name||'')).filter(Boolean)
       const response=list.length?`I drafted ${list.length} item(s) for tomorrow. Review them below; nothing is saved until you approve. Your tracked habits include ${habitNames.length?habitNames.join(', '):'none yet'}; mention any habits or activities you want to include.`:`Let's build tomorrow's plan. Tell me your work tasks, appointments, activities, workouts and habits, separated by commas. I will prepare a draft for your approval. Your current tracked habits: ${habitNames.length?habitNames.join(', '):'none yet'}.`
       await persistMessage('jarvis',response);say(response);return
@@ -292,11 +323,12 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
         <div style={{display:'flex',gap:8,alignItems:'center'}}><span className="status"><span/>LOCAL</span><Bot size={30} color="#38bdf8"/></div>
       </div>
       <div style={{display:'flex',gap:8,flexWrap:'wrap',marginTop:16}}>
-        <button className={listening?'primary-btn':'secondary-btn'} onClick={listening?stopVoice:listen}><Mic size={16}/>{listening?'Listening…':'Talk to JARVIS'}</button>
+        <button className={listening?'primary-btn':'secondary-btn'} onClick={listening?stopVoice:listen} disabled={voiceSession}><Mic size={16}/>{listening?'Listening…':'Talk to JARVIS'}</button>
+        <button className={voiceSession?'primary-btn':'secondary-btn'} onClick={voiceSession?stopVoice:startVoiceSession}><Mic size={16}/>{voiceSession?'End voice session':'Start voice session'}</button>
         <button className="secondary-btn" onClick={()=>say('JARVIS is ready. What would you like to accomplish?')}><Volume2 size={16}/> Speak</button>
         <button className="secondary-btn" onClick={stopVoice}><VolumeX size={16}/> Stop audio</button>
       </div>
-      {(listening||speaking)&&<p className="muted-note" aria-live="polite">{listening?'● Listening — speak now': '◖ Speaking — tap Stop audio to interrupt'}</p>}
+      {(listening||speaking||voiceSession)&&<p className="muted-note" aria-live="polite">{voiceSession?'● Voice session active — JARVIS listens after each reply and stops after five minutes.':listening?'● Listening — speak now':'◖ Speaking — tap Stop audio to interrupt'}</p>}
       {voiceError&&<p role="status" className="muted-note">{voiceError}</p>}
     </section>
     <section className="panel">
