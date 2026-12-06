@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, Bot, Check, Mic, MicOff, Send, ShieldCheck, Sparkles, Volume2, VolumeX } from 'lucide-react'
 import type { RecordBase } from './db'
-import { addRecord, updateRecord, removeRecord } from './db'
+import { addRecord, updateRecord, removeRecord, db } from './db'
 
 type Props = { records: RecordBase[]; ready: boolean; onRefresh: () => Promise<void>; onNotice: (message: string) => void }
 type DraftTask = { title: string; date: string; priority: string }
@@ -120,9 +120,9 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       const response=list.length?`I drafted ${list.length} item(s) for tomorrow. Review them below; nothing is saved until you approve. Your tracked habits include ${habitNames.length?habitNames.join(', '):'none yet'}; mention any habits or activities you want to include.`:`Let's build tomorrow's plan. Tell me your work tasks, appointments, activities, workouts and habits, separated by commas. I will prepare a draft for your approval. Your current tracked habits: ${habitNames.length?habitNames.join(', '):'none yet'}.`
       await persistMessage('jarvis',response);say(response);return
     }
-    if(/^(add|create) task\\b/i.test(lower)){
-      const title=clean(text.replace(/^(add|create) task\\s*/i,'').replace(/^(for )?(today|tomorrow)\\s*/i,''))
-      if(title){setDraft([{title,date:/\\btoday\\b/i.test(text)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}]);setDraftSource('local command');const response='I prepared a task proposal. Review it and approve before I save it.';await persistMessage('jarvis',response);say(response);return}
+    if(/^(add|create) task\b/i.test(lower)){
+      const title=clean(text.replace(/^(add|create) task\s*/i,'').replace(/^(for )?(today|tomorrow)\s*/i,''))
+      if(title){setDraft([{title,date:/\btoday\b/i.test(text)?today:tomorrow(),priority:/urgent|important/i.test(title)?'High':'Medium'}]);setDraftSource('local command');const response='I prepared a task proposal. Review it and approve before I save it.';await persistMessage('jarvis',response);say(response);return}
     }
     if(/what.*(tasks|plan|schedule).*(today)|today.*(tasks|plan|schedule)/i.test(lower)){
       const list=openTasks.filter(t=>t.date===today)
@@ -160,7 +160,7 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
       let parsed:any
       try{parsed=JSON.parse(raw)}catch{parsed={reply:raw,proposedTasks:[]}}
       const answer=String(parsed.reply||raw)
-      const proposed=Array.isArray(parsed.proposedTasks)?parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\\d{4}-\\d{2}-\\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium'})).filter((item:DraftTask)=>item.title.length>1).slice(0,12):[]
+      const proposed=Array.isArray(parsed.proposedTasks)?parsed.proposedTasks.map((item:any)=>({title:String(item?.title||'').trim(),date:/^\d{4}-\d{2}-\d{2}$/.test(String(item?.date||''))?String(item.date):String(item?.date||'').toLowerCase()==='today'?today:tomorrow(),priority:['Low','Medium','High','Urgent'].includes(item?.priority)?item.priority:'Medium'})).filter((item:DraftTask)=>item.title.length>1).slice(0,12):[]
       if(proposed.length){setDraft(proposed);setDraftSource('Gemini proposal');}
       await persistMessage('jarvis',proposed.length?answer+' I prepared a task proposal below. Nothing will be saved until you approve it.':answer);say(answer)
     }catch(error){const message=error instanceof Error?error.message:'Gemini request failed.';setVoiceError(message);await persistMessage('jarvis','I could not reach Gemini: '+message)}
@@ -169,10 +169,13 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
   async function approvePlan(){
     if(!draft.length)return
     const created:string[]=[]
-    for(const item of draft){const saved=await addRecord({kind:'task',title:item.title,date:item.date,status:'Not started',priority:item.priority,category:'Personal',source:'jarvis-approved-plan'});created.push(saved.id)}
     const approvedAt=new Date().toISOString()
-    const audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'create_tasks',taskIds:created,titles:draft.map(x=>x.title),source:draftSource,approvedAt}})
-    setLastActionAudit(audit);setDraft([]);await onRefresh()
+    let audit:RecordBase|null=null
+    await db.transaction('rw',db.records,async()=>{
+      for(const item of draft){const saved=await addRecord({kind:'task',title:item.title,date:item.date,status:'Not started',priority:item.priority,category:'Personal',source:'jarvis-approved-plan'});created.push(saved.id)}
+      audit=await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'create_tasks',taskIds:created,titles:draft.map(x=>x.title),source:draftSource,approvedAt}})
+    })
+    if(audit)setLastActionAudit(audit);setDraft([]);await onRefresh()
     const response=`Approved. I created ${created.length} task(s) in your local task list. You can review or undo this batch below.`
     await persistMessage('jarvis',response);say(response);onNotice('JARVIS saved your approved task proposal.')
   }
@@ -183,8 +186,10 @@ export default function JarvisCommandCentre({ records, ready, onRefresh, onNotic
     const safe=candidates.filter(r=>(r.status||'Not started')==='Not started'&&r.updatedAt===r.createdAt)
     if(!safe.length){onNotice('Nothing can be safely undone: the proposed tasks have changed or are no longer present.');return}
     if(!window.confirm(`Undo the last JARVIS batch by removing ${safe.length} unchanged task(s)?`))return
-    for(const item of safe)await removeRecord(item.id)
-    await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'undo_create_tasks',taskIds:safe.map(x=>x.id),undoneAt:new Date().toISOString(),source:'user-approved-undo'}})
+    await db.transaction('rw',db.records,async()=>{
+      for(const item of safe)await removeRecord(item.id)
+      await addRecord({kind:'setting',title:'jarvis-action-audit',date:today,value:{operation:'undo_create_tasks',taskIds:safe.map(x=>x.id),undoneAt:new Date().toISOString(),source:'user-approved-undo'}})
+    })
     setLastActionAudit(null);await onRefresh();onNotice(`Undid ${safe.length} unchanged JARVIS-created task(s).`)
   }
   async function answerCheckIn(answer:string){
