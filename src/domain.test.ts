@@ -155,6 +155,14 @@ describe('nutrition, recurrence and backup', () => {
       .toEqual({ calories: 360, protein: 30, carbs: 45, fat: 12, fiber: 4.5, sugar: 6 })
   })
 
+  it('derives scaled food energy from macros when label calories are missing', () => {
+    expect(scaleFoodMacros({ protein: 24, carbs: 3, fat: 2 }, 2)).toEqual({ calories: 252, protein: 48, carbs: 6, fat: 4, fiber: null, sugar: null })
+  })
+
+  it('preserves unknown food energy instead of converting it to zero', () => {
+    expect(scaleFoodMacros({ protein: null, carbs: null, fat: null }, 1).calories).toBeNull()
+  })
+
   it('clamps monthly recurrence dates rather than skipping months', () => {
     expect(recurrenceDates('2026-01-31', 'Monthly', '2026-04-01')).toEqual(['2026-02-28', '2026-03-31'])
   })
